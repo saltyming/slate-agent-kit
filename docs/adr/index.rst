@@ -9,8 +9,8 @@ Records
 `ADR-0001 <adr-0001-2-names-the-data-channel-and-the-corpus-ceilings-rise-by-2-500-bytes.rst>`_ § 2 names the data channel, and the corpus ceilings rise by 2,500 bytes
   Status: Accepted. Implementation: complete.
   Depends: RFC-0018.
-  Linked from: none.
-  Superseded by: none.
+  Linked from: ADR-0004 (Supersedes).
+  Superseded by: ADR-0004 (in part: the ceilings' values).
 
 `ADR-0002 <adr-0002-line-blocks-status-labels-and-revised-notes.rst>`_ P001 reports line blocks, wrapping keeps status labels off line starts, and Revised notes lose their closing period
   Status: Accepted. Implementation: complete.
@@ -19,6 +19,12 @@ Records
   Superseded by: none.
 
 `ADR-0003 <adr-0003-an-approval-and-a-correction-reach-what-they-name-korean-answers-use-and-a-document-disagreeing-with-the-source-is-a-discrepancy.rst>`_ An approval and a correction reach what they name, Korean answers use 해요체, and a document disagreeing with the source is a discrepancy
+  Status: Accepted. Implementation: complete.
+  Depends: RFC-0018.
+  Linked from: none.
+  Superseded by: none.
+
+`ADR-0004 <adr-0004-the-corpus-ceilings-rise-by-2-500-bytes-for-26-12.rst>`_ The corpus ceilings rise by 2,500 bytes for the 26.12 release
   Status: Accepted. Implementation: complete.
   Depends: RFC-0018.
   Linked from: none.

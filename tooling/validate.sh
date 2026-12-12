@@ -345,10 +345,11 @@ budget_check() {
     fail=1
   fi
 }
-budget_check claude "$claude_bytes" 34000
-budget_check codex "$codex_bytes" 34000
-budget_check kimi "$kimi_bytes" 33000
-budget_check agy "$agy_bytes" 34000
+# Ceilings set by ADR-0004 for the 26.12 release.
+budget_check claude "$claude_bytes" 36500
+budget_check codex "$codex_bytes" 36500
+budget_check kimi "$kimi_bytes" 35500
+budget_check agy "$agy_bytes" 36500
 
 # ── 9. rendered titles ────────────────────────────────────
 

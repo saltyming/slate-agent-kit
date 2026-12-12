@@ -2,11 +2,12 @@
 
 `slate-agent-kit` is the meta-repository and single source of truth for the
 agent-kit family — one shared operating manual + tooling stack rendered into
-three coding-agent harnesses:
+four coding-agent harnesses:
 
 - **[claude-agent-kit](https://github.com/saltyming/claude-agent-kit)** — Claude Code
 - **[codex-agent-kit](https://github.com/saltyming/codex-agent-kit)** — OpenAI Codex CLI
 - **[kimi-agent-kit](https://github.com/saltyming/kimi-agent-kit)** — Kimi Code CLI
+- **[agy-agent-kit](https://github.com/saltyming/agy-agent-kit)** — Antigravity CLI
 
 Each kit is a git submodule under `kits/`. Its installable payload (`dist/`)
 and entry points are **rendered outputs** of the shared source here — edit the
@@ -18,7 +19,7 @@ Most users install one harness kit directly (not this repo). Every kit installs
 through the same program, `slate-setup`: it asks its questions (with the current
 value as the default), shows a summary of every change, and then lays down the
 harness's operating manual, rules, palette and memory skills, registers the
-shared `aside`, `dispatch` and `palette` MCP servers, writes the preference
+shared `dispatch` and `palette` MCP servers, writes the preference
 files, and records everything so uninstall can reverse it.
 
 **Claude Code** → `~/.claude`
@@ -48,6 +49,12 @@ curl -fsSL https://raw.githubusercontent.com/saltyming/kimi-agent-kit/main/insta
 irm https://raw.githubusercontent.com/saltyming/kimi-agent-kit/main/install.ps1 | iex
 ```
 
+**Antigravity CLI** → `~/.gemini/config`
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/saltyming/agy-agent-kit/main/install.sh | sh
+```
+
 Commands and options (see each kit's README for the full list):
 
 - `install.sh [install|configure|uninstall]` — `configure` re-asks the
@@ -68,19 +75,20 @@ Commands and options (see each kit's README for the full list):
 - `shared/rules/constitution.md` — the constitution: the preamble and the
   articles (direction, autonomy, state, delegation, verification, conduct).
 - `shared/rules/implementing` — the implementing rules: execution, delegation,
-  model choice, git, and under `mcp/` when to consult (`aside`) and when to
-  dispatch.
+  model choice, git, and under `mcp/` when to consult another model family and
+  when to dispatch, both through the `dispatch` server.
 - `shared/workflows/palette` — the palette rule and skills;
   `shared/workflows/memory` — the memory-triage skill.
 - `shared/palette` — the palette repository as a submodule: the palette server,
   the document templates and their contract, built through its own
   `Cargo.toml`.
-- `shared/prefs` — aside, dispatch, subagent, git and comment preference
+- `shared/prefs` — consult, dispatch, subagent, git and comment preference
   templates.
-- `shared/mcp-servers/{aside,dispatch,harness-log}` and `shared/setup` —
-  the Rust MCP servers and the `slate-setup` installer, shared by every harness.
-- `adapters/{claude,codex,kimi}` — per-harness render mappings (tokens, insert
-  fragments, surface rules).
+- `shared/mcp-servers/dispatch`, `shared/crates/{agent-exec,harness-log}` and
+  `shared/setup` — the dispatch MCP server, the libraries it uses and the
+  `slate-setup` installer, shared by every harness.
+- `adapters/{claude,codex,kimi,agy}` — per-harness render mappings (tokens,
+  insert fragments, surface rules).
 - `tooling/` — `render-kit.sh`, `validate.sh`, `install-mcp.sh`,
   `slate-version`, and `kit-scripts/` (the entry-point and maintainer
   templates).
@@ -94,22 +102,22 @@ this repo.
 Never hand-edit a rendered kit. Edit the shared source, then render + validate:
 
 ```sh
-sh tooling/render-kit.sh claude   # and/or codex, kimi
+sh tooling/render-kit.sh claude   # and/or codex, kimi, agy
 sh tooling/validate.sh            # must print "validate: OK" before committing
 ```
 
 Common rules are not summaries — they preserve the operational detail of the
 kit rules and remove only harness-specific surfaces (a harness tool becomes a
-`{{TOKEN}}` or moves into a surface insert). All harnesses render the
-formal-language rule: in Korean the default register is polite formal
-(`합니다` / `습니다` / `드립니다`); casual banmal is used only when the user
-explicitly asks.
+`{{TOKEN}}` or moves into a surface insert). All harnesses render the register
+rule: Korean answers use the polite informal register (`해요` / `예요`); the
+formal (`합니다`) or casual (banmal) endings are used only when the user asks.
 
 ## Releases
 
-Tagging `v*` publishes prebuilt `aside`, `dispatch`, `palette` (built from the
-pinned `shared/palette`) and `slate-setup` binaries for 8 targets (macOS, Linux-gnu, Linux-musl, Windows × aarch64/x86_64)
-plus a `checksums.txt`, via GitHub Actions. A kit's entry point downloads
+Tagging `v*` publishes prebuilt `dispatch`, `palette` (built from the pinned
+`shared/palette`) and `slate-setup` binaries for 8 targets (macOS, Linux-gnu,
+Linux-musl, Windows × aarch64/x86_64), `agent-guard` for the macOS and Linux
+targets, and a `checksums.txt`, via GitHub Actions. A kit's entry point downloads
 `slate-setup` for its platform from the release named in `tooling/slate-version`
 and verifies it against `checksums.txt`; `slate-setup` does the same for the
 servers. CI runs build/test/clippy/fmt on the Rust workspace plus
