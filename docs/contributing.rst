@@ -27,10 +27,9 @@ Commits
 
 Conventional Commits: ``<type>(<area>): <subject>``, a blank line, then a
 body; types ``feat``, ``fix``, ``docs``, ``chore``, ``refactor``, ``test``,
-``perf``; the area is optional. Commits are unsigned (``--no-gpg-sign``) and
-carry no model attribution. One commit holds one source change together with
-the render output it requires; the kit pins are bumped in the same commit as
-the slate change that produced them.
+``perf``; the area is optional. One commit holds one source change together
+with the render output it requires; the kit pins are bumped in the same commit
+as the slate change that produced them.
 
 Pull requests
 -------------
