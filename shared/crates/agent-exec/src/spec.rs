@@ -196,7 +196,7 @@ pub enum Isolation {
     /// call that needs approval, so only the listed tools can be called, and
     /// a tool left out is refused by codex before it reaches the server.
     ServerEnv {
-        /// The MCP server's name in the codex configuration, e.g. `dispatch`.
+        /// The MCP server's name in the codex configuration, e.g. `slate-dispatch`.
         server: String,
         /// The environment variable, e.g. `DISPATCH_REENTRY_DEPTH`.
         var: String,

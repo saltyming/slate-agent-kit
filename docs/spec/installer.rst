@@ -264,6 +264,15 @@ Payload files and signatures
 Server registration
 ~~~~~~~~~~~~~~~~~~~
 
+The descriptor, the binaries and the release assets name a server by its
+binary; a harness knows it by its registered name, which is the ``<server>``
+of the command lines, configuration keys and approval entries below and what
+the manifest's registrations record. dispatch is registered as
+``slate-dispatch``, because the Claude desktop app starts Claude Code with
+``deniedMcpServers`` naming ``dispatch`` among its own features, and a server
+registered under that name never starts in a desktop session; palette is
+registered as ``palette``. The registered name is the same in every harness.
+
 Environment per server:
 
 - dispatch: ``SLATE_AGENT_STATE_HOME`` (Claude: the Claude home; Codex, Kimi
@@ -307,8 +316,9 @@ says so.
   The plugin folder ``<home>/plugins/managed/slate-agent-kit-mcp/`` holds
   ``kimi.plugin.json`` and ``SKILL.md``. The manifest has ``name``
   (``slate-agent-kit-mcp``), ``version`` (the kit version), ``description``,
-  ``keywords``, ``mcpServers`` with one entry per server (``command`` the
-  binary, ``args`` empty, ``cwd`` the plugin folder, ``env`` as above), and
+  ``keywords``, ``mcpServers`` with one entry per server under its registered
+  name (``command`` the binary, ``args`` empty, ``cwd`` the plugin folder,
+  ``env`` as above), and
   ``interface`` (``displayName``, ``shortDescription``, ``developerName``).
   ``SKILL.md`` names the expected tool prefixes, among them
   ``dispatch_consult``. ``<home>/plugins/installed.json`` gets or updates the
@@ -438,6 +448,20 @@ Retired servers
   restore or binary removal is a problem. The manifest changes only for the
   parts that succeeded, and the summary lists each server, its binary and each
   key, with the decision on the binary, before anything changes.
+
+  A registration recorded under a name the release no longer registers a
+  server under (``dispatch``, from releases before 26.12.2) is retired the same
+  way, and its keys with it (``mcp__dispatch__<tool>`` in Claude Code,
+  ``mcp_servers.dispatch`` in Codex, ``mcp(dispatch/<tool>)`` in Antigravity,
+  the ``dispatch`` entry of the Kimi plugin); the binary belongs to the server
+  the release registers under the new name, so it is neither removed nor
+  dropped from the manifest, and the summary names the new registration. Such
+  a registration goes only after the new name is registered in the same run,
+  not with the retirements before the binaries step: a run that registers no
+  server (``--binaries skip``), fails before registering, or does not register
+  the new name leaves the old registration and its keys in place, plans
+  nothing for it, and the next run moves it. Two retired names of one binary
+  plan its removal once, and the binary stays while either is registered.
 
 Entry points
 ~~~~~~~~~~~~

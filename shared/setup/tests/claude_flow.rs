@@ -130,7 +130,7 @@ fn install_reinstall_configure_uninstall() {
     // Registration through the CLI.
     let added = sb.added_servers();
     let names: Vec<_> = added.iter().map(|(n, _)| n.as_str()).collect();
-    assert_eq!(names, ["dispatch", "palette"]);
+    assert_eq!(names, ["slate-dispatch", "palette"]);
     assert_eq!(
         added[0].1,
         [
@@ -156,11 +156,11 @@ fn install_reinstall_configure_uninstall() {
         allow_list(&settings),
         [
             "Bash(ls:*)",
-            "mcp__dispatch__dispatch_consult",
-            "mcp__dispatch__dispatch_status",
-            "mcp__dispatch__dispatch_list",
-            "mcp__dispatch__dispatch_logs",
-            "mcp__dispatch__dispatch_backends",
+            "mcp__slate-dispatch__dispatch_consult",
+            "mcp__slate-dispatch__dispatch_status",
+            "mcp__slate-dispatch__dispatch_list",
+            "mcp__slate-dispatch__dispatch_logs",
+            "mcp__slate-dispatch__dispatch_backends",
             "mcp__palette__palette_status",
             "mcp__palette__palette_read"
         ]
@@ -259,7 +259,7 @@ fn install_reinstall_configure_uninstall() {
         );
     }
     let removed = sb.removed_servers();
-    for s in ["dispatch", "palette"] {
+    for s in ["slate-dispatch", "palette"] {
         assert!(removed.contains(&s.to_string()), "{s} in {removed:?}");
     }
     assert_eq!(

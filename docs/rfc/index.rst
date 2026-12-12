@@ -135,19 +135,19 @@ Records
 `RFC-0022 <rfc-0022-dispatch-absorbs-consultation.rst>`_ dispatch absorbs consultation; every run is asynchronous and waited on through the harness
   Status: Accepted. Implementation: complete.
   Depends: RFC-0008, RFC-0002, RFC-0001.
-  Linked from: RFC-0023 (Depends), RFC-0024 (Depends).
-  Superseded by: none.
+  Linked from: RFC-0023 (Depends), RFC-0024 (Depends), RFC-0027 (Supersedes).
+  Superseded by: RFC-0027 (in part: the codex override and approvals name the dispatch entry ``dispatch``).
 
 `RFC-0023 <rfc-0023-agy-agent-kit-fourth-kit-and-agy-backend.rst>`_ agy-agent-kit: the fourth kit, for Antigravity, and the agy backend
   Status: Accepted. Implementation: complete.
   Depends: RFC-0022, RFC-0008, RFC-0002.
-  Linked from: RFC-0024 (Depends).
-  Superseded by: none.
+  Linked from: RFC-0024 (Depends), RFC-0027 (Supersedes).
+  Superseded by: RFC-0027 (in part: the Antigravity approvals name the server ``dispatch``).
 
 `RFC-0024 <rfc-0024-release-hardening-of-palette-dispatch-and-installer.rst>`_ Release hardening: layout moves, refresh verification, 79-column prose, mcp retirement, wait liveness, agy approvals
   Status: Accepted. Implementation: complete.
   Depends: RFC-0023, RFC-0022, RFC-0021, RFC-0019.
-  Linked from: ADR-0002 (Depends).
+  Linked from: RFC-0027 (Depends), ADR-0002 (Depends).
   Superseded by: none.
 
 `RFC-0025 <rfc-0025-palette-from-its-own-repository.rst>`_ slate builds palette from its own repository
@@ -159,5 +159,11 @@ Records
 `RFC-0026 <rfc-0026-palette-skills-keep-staging-whole.rst>`_ The palette rule and skills keep staging the whole contract
   Status: Accepted. Implementation: complete.
   Depends: RFC-0025.
+  Linked from: none.
+  Superseded by: none.
+
+`RFC-0027 <rfc-0027-dispatch-registered-as-slate-dispatch.rst>`_ The dispatch server is registered as slate-dispatch
+  Status: Accepted. Implementation: complete.
+  Depends: RFC-0024.
   Linked from: none.
   Superseded by: none.

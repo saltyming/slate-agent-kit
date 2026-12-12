@@ -162,12 +162,15 @@ fn run_steps(
         ui.ok(&format!("removed {} (no longer shipped)", path.display()));
     }
 
-    if !plan.retire.is_empty() {
+    // A registration under an earlier name goes once the new name is
+    // registered, below; the servers that are gone go now.
+    let (retire_now, renames) = plan.retire.split_renamed();
+    if !retire_now.is_empty() {
         retire::apply(
             env,
             ui,
             &retire::Context::for_kit(kit),
-            &plan.retire,
+            &retire_now,
             manifest,
             report,
         )?;
@@ -318,6 +321,23 @@ fn run_steps(
             report.done("servers", registered.join(", "));
         }
         completed.push("server registration and configuration".into());
+        let (renames, left) = renames.keeping_renames_to(&registered);
+        if !renames.is_empty() {
+            retire::apply(
+                env,
+                ui,
+                &retire::Context::for_kit(kit),
+                &renames,
+                manifest,
+                report,
+            )?;
+            completed.push("registrations under earlier names".into());
+        }
+        for (old, new) in left {
+            report.note(format!(
+                "{old} stays registered because {new} was not registered in this run; the next install or configure moves it"
+            ));
+        }
         let registered_ok = report.problems.len() == problems_before && report.manual.is_empty();
         if kit.harness == Harness::Codex && registered_ok {
             legacy::remove_earlier_codex_binaries(ui, &kit.home, &kit.bin_dir)?;

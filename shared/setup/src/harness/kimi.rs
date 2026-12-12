@@ -11,7 +11,10 @@
 //! [`retire_from_plugin`], [`config_edits`], [`update_registry`],
 //! [`remove_from_registry`] and [`plugin_root`].
 
-use super::{Ctx, EditOutcome, Outcome, SubagentPrefs, server_binary, server_env};
+use super::{
+    Ctx, EditOutcome, Outcome, SubagentPrefs, binary_name, registered_name, server_binary,
+    server_env,
+};
 use crate::config::{Desired, TomlDoc, apply_desired};
 use crate::env::Env;
 use crate::error::{Error, IoContext, Result};
@@ -47,7 +50,7 @@ fn strings(items: &[&str]) -> Json {
     Json::Array(items.iter().map(|s| Json::str(*s)).collect())
 }
 
-/// The content of `kimi.plugin.json` for the servers in `ctx`.
+/// The content of `kimi.plugin.json` for the servers in `ctx`, each under its registered name.
 pub fn plugin_manifest(env: &Env, ctx: &Ctx) -> Json {
     let root = plugin_root(&ctx.home);
     let mut servers = Vec::new();
@@ -57,7 +60,7 @@ pub fn plugin_manifest(env: &Env, ctx: &Ctx) -> Json {
             .map(|(k, v)| (k, Json::String(v)))
             .collect();
         servers.push((
-            name.clone(),
+            registered_name(name).to_string(),
             obj(vec![
                 (
                     "command",
@@ -101,7 +104,7 @@ pub fn plugin_manifest(env: &Env, ctx: &Ctx) -> Json {
     ])
 }
 
-/// The content of the plugin's `SKILL.md`.
+/// The content of the plugin's `SKILL.md` for `servers`, by binary name.
 pub fn plugin_skill(servers: &[String]) -> String {
     let has = |s: &str| servers.iter().any(|x| x == s);
     let mut lines = vec![
@@ -129,7 +132,8 @@ pub fn plugin_skill(servers: &[String]) -> String {
         ("palette", "palette_lint"),
     ] {
         if has(server) {
-            lines.push(format!("- `mcp__plugin-{PLUGIN_ID}_{server}__{tool}`"));
+            let name = registered_name(server);
+            lines.push(format!("- `mcp__plugin-{PLUGIN_ID}_{name}__{tool}`"));
         }
     }
     lines.push(String::new());
@@ -259,7 +263,11 @@ pub fn register(env: &Env, ui: &mut Ui, ctx: &Ctx) -> Result<Outcome> {
         server: String::new(),
         path: Some(root),
     });
-    out.servers_done = ctx.servers.clone();
+    out.servers_done = ctx
+        .servers
+        .iter()
+        .map(|s| registered_name(s).to_string())
+        .collect();
     Ok(out)
 }
 
@@ -299,7 +307,7 @@ pub fn unregister(ui: &mut Ui, home: &Path, registry_created: bool) -> Result<Ou
     Ok(out)
 }
 
-/// The servers the plugin in `home` exposes, from its `kimi.plugin.json`; empty when it cannot be read.
+/// The servers the plugin in `home` exposes, by registered name, from its `kimi.plugin.json`; empty when it cannot be read.
 pub fn plugin_servers(home: &Path) -> Vec<String> {
     let path = plugin_root(home).join("kimi.plugin.json");
     let Ok(Some(text)) = read_text_opt(&path) else {
@@ -314,7 +322,7 @@ pub fn plugin_servers(home: &Path) -> Vec<String> {
     }
 }
 
-/// Removes `servers` from the plugin in `home`: their `mcpServers` entries and
+/// Removes `servers`, by registered name, from the plugin in `home`: their `mcpServers` entries and
 /// keywords, and their lines in `SKILL.md`. Every other entry stays as it is.
 ///
 /// Returns the servers that were removed; nothing is written when the plugin
@@ -347,7 +355,10 @@ pub fn retire_from_plugin(home: &Path, servers: &[String]) -> Result<Vec<String>
         list.retain(|v| !v.as_str().is_some_and(|s| removed.iter().any(|r| r == s)));
     }
     let remaining: Vec<String> = match j.get("mcpServers") {
-        Some(Json::Object(members)) => members.iter().map(|(k, _)| k.clone()).collect(),
+        Some(Json::Object(members)) => members
+            .iter()
+            .map(|(k, _)| binary_name(k).to_string())
+            .collect(),
         _ => Vec::new(),
     };
     write_atomic(&path, j.to_pretty(&detect_indent(&text)).as_bytes())?;
@@ -457,7 +468,11 @@ mod tests {
         assert_eq!(m.get("version").and_then(Json::as_str), Some("13.0.0"));
         let servers = m.get("mcpServers").unwrap();
         assert!(servers.get("aside").is_none());
-        let dispatch = servers.get("dispatch").unwrap();
+        assert!(
+            servers.get("dispatch").is_none(),
+            "registered as slate-dispatch"
+        );
+        let dispatch = servers.get("slate-dispatch").unwrap();
         assert_eq!(
             dispatch
                 .get("env")
@@ -483,7 +498,7 @@ mod tests {
                     .join("slate-agent-kit-mcp")
             )
         );
-        let dispatch_env = servers.get("dispatch").unwrap().get("env").unwrap();
+        let dispatch_env = servers.get("slate-dispatch").unwrap().get("env").unwrap();
         assert!(dispatch_env.get("SLATE_AGENT_STATE_HOME").is_some());
         assert_eq!(
             dispatch_env
@@ -526,7 +541,7 @@ mod tests {
         assert!(
             m.get("mcpServers")
                 .unwrap()
-                .get("dispatch")
+                .get("slate-dispatch")
                 .unwrap()
                 .get("env")
                 .unwrap()
@@ -545,7 +560,7 @@ mod tests {
             "dispatch_status",
             "palette_status",
         ] {
-            let server = tool.split('_').next().unwrap();
+            let server = registered_name(tool.split('_').next().unwrap());
             assert!(
                 text.contains(&format!("`mcp__plugin-{PLUGIN_ID}_{server}__{tool}`")),
                 "{tool}: {text}"

@@ -15,8 +15,8 @@
 //! [`remove_created_settings`].
 
 use super::{
-    Ctx, DISPATCH_PREAPPROVED_TOOLS, EditOutcome, Outcome, arg_quote, run_cli, server_binary,
-    server_env, stderr_text,
+    Ctx, DISPATCH_PREAPPROVED_TOOLS, DISPATCH_REGISTERED_NAME, EditOutcome, Outcome, arg_quote,
+    registered_name, run_cli, server_binary, server_env, stderr_text,
 };
 use crate::config::{JsonDoc, list_add};
 use crate::env::{Env, Harness, process_home_var};
@@ -62,7 +62,7 @@ fn manual_commands(program: &str, ctx: &Ctx, env: &Env) -> Vec<String> {
         .iter()
         .map(|s| {
             let bin = server_binary(env, &ctx.bin_dir, s);
-            let args = add_args(s, &bin, &server_env(ctx, s));
+            let args = add_args(registered_name(s), &bin, &server_env(ctx, s));
             let quoted: Vec<String> = args.iter().map(|a| arg_quote(&platform, a)).collect();
             format!("{program} {}", quoted.join(" "))
         })
@@ -87,10 +87,11 @@ pub fn register(env: &Env, ui: &mut Ui, ctx: &Ctx) -> Result<Outcome> {
     let home = home_env(env);
     for server in &ctx.servers {
         let bin = server_binary(env, &ctx.bin_dir, server);
-        ui.detail(&format!("agy mcp add {server}"));
+        let name = registered_name(server);
+        ui.detail(&format!("agy mcp add {name}"));
         // A missing registration makes `remove` fail; that is expected.
-        run_cli(env, &program, &remove_args(server), &home, &[])?;
-        let args = add_args(server, &bin, &server_env(ctx, server));
+        run_cli(env, &program, &remove_args(name), &home, &[])?;
+        let args = add_args(name, &bin, &server_env(ctx, server));
         let res = run_cli(env, &program, &args, &home, &[])?;
         if !res.status.success() {
             let state = if out.servers_done.is_empty() {
@@ -100,11 +101,11 @@ pub fn register(env: &Env, ui: &mut Ui, ctx: &Ctx) -> Result<Outcome> {
             };
             let fix = manual_commands(&program, ctx, env)
                 .into_iter()
-                .find(|c| c.contains(&format!(" {server} ")))
+                .find(|c| c.contains(&format!(" {name} ")))
                 .unwrap_or_default();
             out.failure = Some(
                 Error::command(format!(
-                    "`agy mcp add {server}` failed: {}",
+                    "`agy mcp add {name}` failed: {}",
                     stderr_text(&res)
                 ))
                 .with_state(format!("registered before the failure: {state}"))
@@ -112,18 +113,18 @@ pub fn register(env: &Env, ui: &mut Ui, ctx: &Ctx) -> Result<Outcome> {
             );
             break;
         }
-        out.servers_done.push(server.clone());
+        out.servers_done.push(name.to_string());
         out.registered.push(Registration {
             kind: "mcp".into(),
             harness: "agy".into(),
-            server: server.clone(),
+            server: name.to_string(),
             path: None,
         });
     }
     Ok(out)
 }
 
-/// Removes the registrations of `servers` from agy.
+/// Removes the registrations of `servers`, by their registered names, from agy.
 pub fn unregister(env: &Env, ui: &mut Ui, servers: &[String]) -> Result<Outcome> {
     let mut out = Outcome::default();
     let Some(program) = env.cli_program(Harness::Agy) else {
@@ -153,7 +154,7 @@ pub fn unregister(env: &Env, ui: &mut Ui, servers: &[String]) -> Result<Outcome>
 }
 
 /// The `permissions.allow` entries for the servers registered, as
-/// `mcp(<server>/<tool>)`: dispatch's consultation and read tools when
+/// `mcp(<registered name>/<tool>)`: dispatch's consultation and read tools when
 /// `dispatch`, then `palette_tools`, the names `palette --read-only-tools`
 /// printed, when the palette server is registered and its tools could be read
 /// (`None` otherwise, which approves no palette tool).
@@ -163,7 +164,7 @@ pub fn permission_entries(dispatch: bool, palette_tools: Option<&[String]>) -> V
         out.extend(
             DISPATCH_PREAPPROVED_TOOLS
                 .iter()
-                .map(|t| format!("mcp(dispatch/{t})")),
+                .map(|t| format!("mcp({DISPATCH_REGISTERED_NAME}/{t})")),
         );
     }
     if let Some(tools) = palette_tools {
@@ -270,11 +271,11 @@ mod tests {
         assert_eq!(
             permission_entries(true, Some(&tools)),
             [
-                "mcp(dispatch/dispatch_consult)",
-                "mcp(dispatch/dispatch_status)",
-                "mcp(dispatch/dispatch_list)",
-                "mcp(dispatch/dispatch_logs)",
-                "mcp(dispatch/dispatch_backends)",
+                "mcp(slate-dispatch/dispatch_consult)",
+                "mcp(slate-dispatch/dispatch_status)",
+                "mcp(slate-dispatch/dispatch_list)",
+                "mcp(slate-dispatch/dispatch_logs)",
+                "mcp(slate-dispatch/dispatch_backends)",
                 "mcp(palette/palette_status)",
                 "mcp(palette/palette_lint)",
                 "mcp(palette/palette_layout)",
@@ -299,7 +300,7 @@ mod tests {
         // The probe failed: dispatch's five only.
         let entries = permission_entries(true, None);
         assert_eq!(entries.len(), 5);
-        assert!(entries.iter().all(|e| e.starts_with("mcp(dispatch/")));
+        assert!(entries.iter().all(|e| e.starts_with("mcp(slate-dispatch/")));
     }
 
     #[test]
@@ -357,10 +358,13 @@ mod tests {
             "{:?}",
             out.manual
         );
-        assert!(out.manual[0].contains("--env SLATE_HARNESS=agy dispatch "));
+        assert!(out.manual[0].contains("--env SLATE_HARNESS=agy slate-dispatch "));
         assert!(out.notes[0].contains("was not found"));
-        let out = unregister(&env, &mut ui, &["dispatch".to_string()]).unwrap();
-        assert_eq!(out.manual, ["/definitely/not/there mcp remove dispatch"]);
+        let out = unregister(&env, &mut ui, &["slate-dispatch".to_string()]).unwrap();
+        assert_eq!(
+            out.manual,
+            ["/definitely/not/there mcp remove slate-dispatch"]
+        );
     }
 
     #[test]

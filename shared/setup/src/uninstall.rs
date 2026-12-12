@@ -122,8 +122,14 @@ pub fn plan(env: &Env, kit: &Kit, remove_user: bool) -> Plan {
         ..Plan::default()
     };
     let name = kit.name();
+    let registered_names = || -> Vec<String> {
+        kit.servers()
+            .iter()
+            .map(|s| crate::harness::registered_name(s).to_string())
+            .collect()
+    };
     let Some(m) = &kit.prior else {
-        plan.servers = kit.servers();
+        plan.servers = registered_names();
         plan.legacy = legacy_findings(env, kit);
         return plan;
     };
@@ -144,7 +150,7 @@ pub fn plan(env: &Env, kit: &Kit, remove_user: bool) -> Plan {
         .map(|r| r.server.clone())
         .collect();
     if servers.is_empty() {
-        servers = kit.servers();
+        servers = registered_names();
     }
     plan.servers = servers;
     let own = manifest_path(&kit.layout.manifest_dir, name);

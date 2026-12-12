@@ -118,7 +118,7 @@ fn install_reinstall_configure_uninstall() {
     assert!(text.contains("theme = \"dark\" # keep this comment"));
     assert!(text.contains("# another server"));
     let cfg = table(&home.join("config.toml"));
-    let dispatch = cfg["mcp_servers"]["dispatch"].as_table().unwrap();
+    let dispatch = cfg["mcp_servers"]["slate-dispatch"].as_table().unwrap();
     assert_eq!(dispatch["env"]["SLATE_HARNESS"].as_str(), Some("codex"));
     assert!(
         dispatch.get("tool_timeout_sec").is_none()
@@ -183,7 +183,7 @@ fn install_reinstall_configure_uninstall() {
     );
     let cfg = table(&home.join("config.toml"));
     assert_eq!(
-        cfg["mcp_servers"]["dispatch"]["tools"]
+        cfg["mcp_servers"]["slate-dispatch"]["tools"]
             .as_table()
             .unwrap()
             .len(),

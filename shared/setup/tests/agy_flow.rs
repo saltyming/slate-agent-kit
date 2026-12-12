@@ -18,11 +18,11 @@ const KIT: &str = "agy-agent-kit";
 /// The `permissions.allow` entries an install adds: dispatch's five tools and
 /// the two read-only tools the stand-in palette prints for `--read-only-tools`.
 const APPROVALS: [&str; 7] = [
-    "mcp(dispatch/dispatch_consult)",
-    "mcp(dispatch/dispatch_status)",
-    "mcp(dispatch/dispatch_list)",
-    "mcp(dispatch/dispatch_logs)",
-    "mcp(dispatch/dispatch_backends)",
+    "mcp(slate-dispatch/dispatch_consult)",
+    "mcp(slate-dispatch/dispatch_status)",
+    "mcp(slate-dispatch/dispatch_list)",
+    "mcp(slate-dispatch/dispatch_logs)",
+    "mcp(slate-dispatch/dispatch_backends)",
     "mcp(palette/palette_status)",
     "mcp(palette/palette_read)",
 ];
@@ -247,7 +247,7 @@ fn install_writes_where_agy_reads_registers_and_records_exactly_what_it_added() 
     assert_eq!(
         calls,
         vec![
-            vec!["mcp".to_string(), "remove".into(), "dispatch".into()],
+            vec!["mcp".to_string(), "remove".into(), "slate-dispatch".into()],
             vec![
                 "mcp".to_string(),
                 "add".into(),
@@ -257,7 +257,7 @@ fn install_writes_where_agy_reads_registers_and_records_exactly_what_it_added() 
                 "SLATE_HARNESS=agy".into(),
                 "--env".into(),
                 format!("DISPATCH_EXTRA_ROOTS={}", roots.display()),
-                "dispatch".into(),
+                "slate-dispatch".into(),
                 bin("dispatch"),
             ],
             vec!["mcp".to_string(), "remove".into(), "palette".into()],
@@ -278,9 +278,12 @@ fn install_writes_where_agy_reads_registers_and_records_exactly_what_it_added() 
         "{homes:?}"
     );
     let servers = agy_servers(&sb);
-    assert_eq!(servers.keys().collect::<Vec<_>>(), ["dispatch", "palette"]);
     assert_eq!(
-        servers["dispatch"]
+        servers.keys().collect::<Vec<_>>(),
+        ["palette", "slate-dispatch"]
+    );
+    assert_eq!(
+        servers["slate-dispatch"]
             .get("env")
             .and_then(|e| e.get("SLATE_HARNESS"))
             .and_then(Json::as_str),
@@ -314,7 +317,7 @@ fn install_writes_where_agy_reads_registers_and_records_exactly_what_it_added() 
         .iter()
         .map(|r| (r.harness.as_str(), r.server.as_str()))
         .collect();
-    assert_eq!(regs, [("agy", "dispatch"), ("agy", "palette")]);
+    assert_eq!(regs, [("agy", "slate-dispatch"), ("agy", "palette")]);
     assert_eq!(m.config.len(), 1);
     assert_eq!(m.config[0].file, settings_path(&sb));
     assert_eq!(m.config[0].path, ["permissions", "allow"]);
@@ -433,7 +436,9 @@ fn a_fresh_home_gets_a_settings_file_and_uninstall_takes_back_exactly_what_was_r
     assert_eq!(
         sb.cli_calls(),
         [
-            ["mcp", "remove", "dispatch"].map(String::from).to_vec(),
+            ["mcp", "remove", "slate-dispatch"]
+                .map(String::from)
+                .to_vec(),
             ["mcp", "remove", "palette"].map(String::from).to_vec(),
         ]
     );
@@ -675,7 +680,7 @@ fn the_mcp_command_registers_with_agy_and_reverses_it() {
     assert_eq!(out.code, 0, "{}", out.out);
     let added = sb.added_servers();
     let names: Vec<&str> = added.iter().map(|(n, _)| n.as_str()).collect();
-    assert_eq!(names, ["dispatch", "palette"]);
+    assert_eq!(names, ["slate-dispatch", "palette"]);
     assert!(added[0].1.contains(&"SLATE_HARNESS=agy".to_string()));
     assert_eq!(allow_list(&settings_path(&sb)), APPROVALS);
     let mcp_manifest = gemini(&sb)
@@ -781,7 +786,7 @@ fn a_palette_binary_that_cannot_list_its_tools_gets_no_approvals_and_the_note() 
     assert_eq!(allow_list(&settings_path(&sb)), want);
     assert_eq!(
         agy_servers(&sb).keys().collect::<Vec<_>>(),
-        ["dispatch", "palette"],
+        ["palette", "slate-dispatch"],
         "the servers are registered all the same"
     );
 
@@ -803,7 +808,7 @@ fn the_summary_names_the_palette_approvals_as_read_from_the_binary() {
     let out = sb.run("install", &["--dry-run"]);
     assert_eq!(out.code, 0, "{}", out.out);
     assert!(
-        out.out.contains("mcp(dispatch/dispatch_consult)"),
+        out.out.contains("mcp(slate-dispatch/dispatch_consult)"),
         "{}",
         out.out
     );

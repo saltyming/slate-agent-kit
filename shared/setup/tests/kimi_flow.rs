@@ -55,7 +55,7 @@ fn install_and_uninstall_with_the_plugin_registry() {
         Some("13.0.0")
     );
     let servers = manifest.get("mcpServers").unwrap();
-    for name in ["dispatch", "palette"] {
+    for name in ["slate-dispatch", "palette"] {
         let s = servers.get(name).unwrap_or_else(|| panic!("{name}"));
         let command = s.get("command").and_then(Json::as_str).unwrap();
         assert!(std::path::Path::new(command).is_file(), "{command}");
@@ -63,7 +63,7 @@ fn install_and_uninstall_with_the_plugin_registry() {
     assert!(servers.get("aside").is_none());
     assert_eq!(
         servers
-            .get("dispatch")
+            .get("slate-dispatch")
             .unwrap()
             .get("env")
             .unwrap()
@@ -73,7 +73,7 @@ fn install_and_uninstall_with_the_plugin_registry() {
     );
     assert!(
         servers
-            .get("dispatch")
+            .get("slate-dispatch")
             .unwrap()
             .get("env")
             .unwrap()
@@ -251,7 +251,7 @@ fn a_custom_home_passes_kimi_code_home_to_the_servers_and_missing_roots_are_warn
     let dispatch_env = manifest
         .get("mcpServers")
         .unwrap()
-        .get("dispatch")
+        .get("slate-dispatch")
         .unwrap()
         .get("env")
         .unwrap();

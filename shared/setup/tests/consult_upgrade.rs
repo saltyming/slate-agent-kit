@@ -154,7 +154,7 @@ fn claude_unregisters_aside_and_removes_its_binary() {
     assert!(out.out.contains("unregister aside"), "{}", out.out);
     assert!(sb.removed_servers().contains(&"aside".to_string()));
     let added: Vec<String> = sb.added_servers().into_iter().map(|(n, _)| n).collect();
-    assert_eq!(added, ["dispatch", "palette"]);
+    assert_eq!(added, ["slate-dispatch", "palette"]);
     assert!(!aside_bin(&sb).exists());
     let m = manifest(&sb);
     assert!(m.registrations.iter().all(|r| r.server != "aside"), "{m:?}");
@@ -166,7 +166,7 @@ fn claude_unregisters_aside_and_removes_its_binary() {
     let out = sb.run("install", &["--roots", r.as_str()]);
     assert_eq!(out.code, 0, "{}", out.out);
     assert!(!sb.removed_servers().contains(&"aside".to_string()));
-    assert!(!out.out.contains("no longer ships"), "{}", out.out);
+    assert!(!out.out.contains("no longer registers"), "{}", out.out);
 }
 
 #[test]
@@ -269,7 +269,7 @@ fn codex_restores_the_aside_keys_unregisters_and_removes_the_binary() {
         cfg["features"], original["features"],
         "the code-mode lists are the user's again"
     );
-    assert!(cfg["mcp_servers"]["dispatch"]["tools"]["dispatch_consult"].is_table());
+    assert!(cfg["mcp_servers"]["slate-dispatch"]["tools"]["dispatch_consult"].is_table());
     assert!(!aside_bin(&sb).exists());
     let m = manifest(&sb);
     assert!(
@@ -394,7 +394,7 @@ fn kimi_rewrites_the_plugin_without_aside_even_when_binaries_are_skipped() {
     let j = Json::parse(&read(&plugin)).unwrap();
     let servers = j.get("mcpServers").unwrap();
     assert!(servers.get("aside").is_none());
-    assert!(servers.get("dispatch").is_some() && servers.get("palette").is_some());
+    assert!(servers.get("slate-dispatch").is_some() && servers.get("palette").is_some());
     let skill = read(&plugin.with_file_name("SKILL.md"));
     assert!(!skill.contains("aside"), "{skill}");
     assert!(!aside_bin(&sb).exists());

@@ -88,14 +88,14 @@ Re-entry
 Every process the server spawns carries ``DISPATCH_REENTRY_DEPTH`` one above
 the server's own depth. At depth 1 or more the server refuses ``execute`` and
 ``steer`` and accepts ``consult``. A codex execution backend receives, on its
-command line, a complete ``dispatch`` server entry whether or not the user's
-``config.toml`` registers one: the entry's command (this binary's absolute
-path), the marker in its environment and ``approval_mode = "approve"`` for
-``dispatch_consult``, ``dispatch_status``, ``dispatch_list``,
-``dispatch_logs`` and ``dispatch_backends`` (``-c
-mcp_servers.dispatch.command="<binary>"``, ``-c
-mcp_servers.dispatch.env.DISPATCH_REENTRY_DEPTH="<depth>"``, ``-c
-mcp_servers.dispatch.tools.<tool>.approval_mode="approve"``), because the
+command line, a complete server entry under the name the installer registers
+the server as, ``slate-dispatch``, whether or not the user's ``config.toml``
+registers one: the entry's command (this binary's absolute path), the marker
+in its environment and ``approval_mode = "approve"`` for ``dispatch_consult``,
+``dispatch_status``, ``dispatch_list``, ``dispatch_logs`` and
+``dispatch_backends`` (``-c mcp_servers.slate-dispatch.command="<binary>"``,
+``-c mcp_servers.slate-dispatch.env.DISPATCH_REENTRY_DEPTH="<depth>"``, ``-c
+mcp_servers.slate-dispatch.tools.<tool>.approval_mode="approve"``), because the
 backend runs with ``-a never`` and could not call an unapproved tool;
 ``dispatch_submit`` and ``dispatch_steer`` stay unapproved there and the
 server refuses them in any case. A consultation backend runs with no MCP

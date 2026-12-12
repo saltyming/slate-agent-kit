@@ -186,7 +186,11 @@ fn an_aside_registration_alone_is_retired_and_its_unlisted_binary_is_left() {
         let out = mcp(&sb, &[]);
         let name = h.name();
         assert_eq!(out.code, 0, "{name}: {}", out.out);
-        assert!(out.out.contains("no longer ships"), "{name}: {}", out.out);
+        assert!(
+            out.out.contains("no longer registers"),
+            "{name}: {}",
+            out.out
+        );
         assert!(out.out.contains(retire_line(h)), "{name}: {}", out.out);
         assert!(aside_unregistered(&sb), "{name}: {}", out.out);
         assert!(aside_bin(&sb).is_file(), "{name}: not listed, so it stays");
@@ -197,11 +201,15 @@ fn an_aside_registration_alone_is_retired_and_its_unlisted_binary_is_left() {
         );
         assert!(!m.lists_binary(&aside_bin(&sb)), "{name}");
         if h != Harness::Kimi {
-            assert_eq!(registered_servers(&sb), ["dispatch", "palette"], "{name}");
+            assert_eq!(
+                registered_servers(&sb),
+                ["palette", "slate-dispatch"],
+                "{name}"
+            );
         }
         let added: Vec<String> = sb.added_servers().into_iter().map(|(n, _)| n).collect();
         if h != Harness::Kimi {
-            assert_eq!(added, ["dispatch", "palette"], "{name}");
+            assert_eq!(added, ["slate-dispatch", "palette"], "{name}");
         }
     }
 }
@@ -303,7 +311,8 @@ fn a_dry_run_shows_the_retirement_and_changes_nothing() {
         let name = h.name();
         assert_eq!(out.code, 0, "{name}: {}", out.out);
         assert!(
-            out.out.contains("Servers the new release no longer ships"),
+            out.out
+                .contains("Servers the new release no longer registers"),
             "{name}: {}",
             out.out
         );
@@ -347,7 +356,11 @@ fn running_mcp_again_retires_nothing_more() {
         let out = mcp(&sb, &[]);
         let name = h.name();
         assert_eq!(out.code, 0, "{name}: {}", out.out);
-        assert!(!out.out.contains("no longer ships"), "{name}: {}", out.out);
+        assert!(
+            !out.out.contains("no longer registers"),
+            "{name}: {}",
+            out.out
+        );
         assert!(
             !sb.removed_servers().contains(&"aside".to_string()),
             "{name}"
@@ -467,7 +480,11 @@ fn a_failed_binary_removal_is_a_problem_and_the_next_run_retries_it() {
         assert!(m.lists_binary(&aside_bin(&sb)), "{name}: still recorded");
         // The servers of this release were still registered.
         if h != Harness::Kimi {
-            assert_eq!(registered_servers(&sb), ["dispatch", "palette"], "{name}");
+            assert_eq!(
+                registered_servers(&sb),
+                ["palette", "slate-dispatch"],
+                "{name}"
+            );
         }
 
         // Once the obstacle is gone, the next run removes it and forgets it.
@@ -674,7 +691,11 @@ fn harnesses_retiring_the_same_binary_in_one_run_remove_it_once() {
         sb.clear_log();
         let out = mcp_over(&sb, &hs, &[]);
         assert_eq!(out.code, 0, "{run}: {}", out.out);
-        assert!(!out.out.contains("no longer ships"), "{run}: {}", out.out);
+        assert!(
+            !out.out.contains("no longer registers"),
+            "{run}: {}",
+            out.out
+        );
         assert_eq!(aside_removals(&sb), 0, "{run}");
     }
 }
@@ -717,7 +738,11 @@ fn a_kit_manifest_listing_the_binary_keeps_it_for_every_harness_of_the_run() {
         sb.clear_log();
         let out = mcp_over(&sb, &hs, &[]);
         assert_eq!(out.code, 0, "{run}: {}", out.out);
-        assert!(!out.out.contains("no longer ships"), "{run}: {}", out.out);
+        assert!(
+            !out.out.contains("no longer registers"),
+            "{run}: {}",
+            out.out
+        );
         assert!(bin.is_file(), "{run}");
     }
 }

@@ -1413,7 +1413,7 @@ mod tests {
         // enabled and receives the re-entry marker in its environment.
         let argv = agent_exec::command(&first).1;
         assert!(argv.contains(&format!(
-            "mcp_servers.dispatch.env.DISPATCH_REENTRY_DEPTH=\"{}\"",
+            "mcp_servers.slate-dispatch.env.DISPATCH_REENTRY_DEPTH=\"{}\"",
             backend::next_depth()
         )));
         assert!(!argv.iter().any(|a| a.ends_with(".enabled=false")));

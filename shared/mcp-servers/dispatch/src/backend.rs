@@ -20,18 +20,18 @@
 //! dispatch; an agy execution therefore sees the user's registered servers
 //! and its nested dispatch accepts only consultations. **codex** launches MCP servers with a clean env, so an execution's
 //! codex receives the marker on its command line as the environment of the
-//! `dispatch` server (`Isolation::ServerEnv`,
-//! `-c mcp_servers.dispatch.env.DISPATCH_REENTRY_DEPTH="<depth>"`); the server
-//! stays enabled so the backend can consult. The same override also sets
-//! `mcp_servers.dispatch.command` to this running binary, because codex
-//! refuses to load a configuration whose `dispatch` entry has an `env` key but
-//! no transport, which is what the env override alone creates when the user's
+//! server's entry, named [`REGISTERED_NAME`] (`Isolation::ServerEnv`,
+//! `-c mcp_servers.slate-dispatch.env.DISPATCH_REENTRY_DEPTH="<depth>"`); the
+//! server stays enabled so the backend can consult. The same override also sets
+//! `mcp_servers.slate-dispatch.command` to this running binary, because codex
+//! refuses to load a configuration whose entry has an `env` key but no
+//! transport, which is what the env override alone creates when the user's
 //! `config.toml` does not register dispatch; with a registered entry, the
 //! command override merges with its other keys. The codex backend runs with
 //! `-a never`, under which codex refuses an MCP call that needs approval, so the
 //! override also pre-approves the tools a backend may use
 //! ([`BACKEND_APPROVED_TOOLS`]: `dispatch_consult` and the read tools) with
-//! `-c mcp_servers.dispatch.tools.<tool>.approval_mode="approve"`.
+//! `-c mcp_servers.slate-dispatch.tools.<tool>.approval_mode="approve"`.
 //! `dispatch_submit` and `dispatch_steer` stay unapproved, so codex refuses them
 //! before they reach the server; the server's per-kind re-entry refusal is the
 //! backstop. A consultation backend has no MCP server at all (codex
@@ -42,6 +42,11 @@ use std::path::Path;
 use agent_exec::{
     CapturePolicy, FailureTextPolicy, GuardMode, Isolation, OutputMode, Reentry, RunSpec, Sandbox,
 };
+
+/// The name the installer registers this server under in every harness
+/// (`shared/setup/src/harness/mod.rs`, `DISPATCH_REGISTERED_NAME`); a codex
+/// backend's override names the server's entry with it.
+pub(crate) const REGISTERED_NAME: &str = "slate-dispatch";
 
 /// Env var marking that this dispatch server is running inside a
 /// dispatch-spawned backend. A top-level call has it unset (depth 0).
@@ -181,7 +186,7 @@ pub struct AttemptSpec<'a> {
 pub fn run_spec(backend: agent_exec::Backend, a: &AttemptSpec<'_>, prompt: String) -> RunSpec {
     let isolation = match backend {
         agent_exec::Backend::Codex => Isolation::ServerEnv {
-            server: "dispatch".to_string(),
+            server: REGISTERED_NAME.to_string(),
             var: REENTRY_ENV.to_string(),
             value: next_depth().to_string(),
             command: Some(crate::current_exe_path()),
@@ -272,7 +277,7 @@ mod tests {
     /// The `-c` override that carries the marker into a codex-booted dispatch.
     fn marker_override() -> String {
         format!(
-            "mcp_servers.dispatch.env.DISPATCH_REENTRY_DEPTH=\"{}\"",
+            "mcp_servers.slate-dispatch.env.DISPATCH_REENTRY_DEPTH=\"{}\"",
             next_depth()
         )
     }
@@ -283,7 +288,7 @@ mod tests {
         let exe = crate::current_exe_path()
             .replace('\\', "\\\\")
             .replace('"', "\\\"");
-        format!("mcp_servers.dispatch.command=\"{exe}\"")
+        format!("mcp_servers.slate-dispatch.command=\"{exe}\"")
     }
 
     #[test]
@@ -307,15 +312,15 @@ mod tests {
                 "-c",
                 &marker_override(),
                 "-c",
-                "mcp_servers.dispatch.tools.dispatch_consult.approval_mode=\"approve\"",
+                "mcp_servers.slate-dispatch.tools.dispatch_consult.approval_mode=\"approve\"",
                 "-c",
-                "mcp_servers.dispatch.tools.dispatch_status.approval_mode=\"approve\"",
+                "mcp_servers.slate-dispatch.tools.dispatch_status.approval_mode=\"approve\"",
                 "-c",
-                "mcp_servers.dispatch.tools.dispatch_list.approval_mode=\"approve\"",
+                "mcp_servers.slate-dispatch.tools.dispatch_list.approval_mode=\"approve\"",
                 "-c",
-                "mcp_servers.dispatch.tools.dispatch_logs.approval_mode=\"approve\"",
+                "mcp_servers.slate-dispatch.tools.dispatch_logs.approval_mode=\"approve\"",
                 "-c",
-                "mcp_servers.dispatch.tools.dispatch_backends.approval_mode=\"approve\"",
+                "mcp_servers.slate-dispatch.tools.dispatch_backends.approval_mode=\"approve\"",
                 "exec",
             ])
         );
@@ -357,15 +362,15 @@ mod tests {
                 "-c",
                 &marker_override(),
                 "-c",
-                "mcp_servers.dispatch.tools.dispatch_consult.approval_mode=\"approve\"",
+                "mcp_servers.slate-dispatch.tools.dispatch_consult.approval_mode=\"approve\"",
                 "-c",
-                "mcp_servers.dispatch.tools.dispatch_status.approval_mode=\"approve\"",
+                "mcp_servers.slate-dispatch.tools.dispatch_status.approval_mode=\"approve\"",
                 "-c",
-                "mcp_servers.dispatch.tools.dispatch_list.approval_mode=\"approve\"",
+                "mcp_servers.slate-dispatch.tools.dispatch_list.approval_mode=\"approve\"",
                 "-c",
-                "mcp_servers.dispatch.tools.dispatch_logs.approval_mode=\"approve\"",
+                "mcp_servers.slate-dispatch.tools.dispatch_logs.approval_mode=\"approve\"",
                 "-c",
-                "mcp_servers.dispatch.tools.dispatch_backends.approval_mode=\"approve\"",
+                "mcp_servers.slate-dispatch.tools.dispatch_backends.approval_mode=\"approve\"",
                 "exec",
                 "resume",
                 "sid-1",
@@ -502,7 +507,7 @@ mod tests {
         assert_eq!(
             s.isolation,
             Isolation::ServerEnv {
-                server: "dispatch".into(),
+                server: "slate-dispatch".into(),
                 var: "DISPATCH_REENTRY_DEPTH".into(),
                 value: next_depth().to_string(),
                 command: Some(crate::current_exe_path()),

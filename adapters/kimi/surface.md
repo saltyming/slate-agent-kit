@@ -35,7 +35,8 @@ This manual is the user's standing instruction. Where the harness's defaults lea
 
 - `dispatch` and `palette` come through the local plugin
   `slate-agent-kit-mcp`, registered by the kit installer. Tool names are
-  plugin-prefixed, for example `mcp__plugin-slate-agent-kit-mcp_dispatch__dispatch_consult`
+  plugin-prefixed with the registered name, `slate-dispatch` for dispatch, for
+  example `mcp__plugin-slate-agent-kit-mcp_slate-dispatch__dispatch_consult`
   or `mcp__plugin-slate-agent-kit-mcp_palette__palette_status`, and differ from
   the plain names other harnesses use.
 - The Kimi plugin runtime starts servers in the plugin directory, not in your

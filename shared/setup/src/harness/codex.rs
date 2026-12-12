@@ -10,8 +10,8 @@
 //! [`add_args`] and [`remove_args`].
 
 use super::{
-    Ctx, DISPATCH_PREAPPROVED_TOOLS, EditOutcome, Outcome, SubagentPrefs, arg_quote, env_prefix,
-    run_cli, server_binary, server_env, stderr_text,
+    Ctx, DISPATCH_PREAPPROVED_TOOLS, DISPATCH_REGISTERED_NAME, EditOutcome, Outcome, SubagentPrefs,
+    arg_quote, env_prefix, registered_name, run_cli, server_binary, server_env, stderr_text,
 };
 use crate::config::{ConfigDoc, Desired, TomlDoc, apply_desired, set_value};
 use crate::env::{Env, Harness};
@@ -51,7 +51,7 @@ fn manual_commands(program: &str, ctx: &Ctx, env: &Env) -> Vec<String> {
         .iter()
         .map(|s| {
             let bin = server_binary(env, &ctx.bin_dir, s);
-            let args = add_args(s, &bin, &server_env(ctx, s));
+            let args = add_args(registered_name(s), &bin, &server_env(ctx, s));
             let quoted: Vec<String> = args.iter().map(|a| arg_quote(&platform, a)).collect();
             format!("{prefix}{program} {}", quoted.join(" "))
         })
@@ -79,9 +79,10 @@ pub fn register(env: &Env, ui: &mut Ui, ctx: &Ctx) -> Result<Outcome> {
     )];
     for server in &ctx.servers {
         let bin = server_binary(env, &ctx.bin_dir, server);
-        ui.detail(&format!("codex mcp add {server}"));
-        run_cli(env, &program, &remove_args(server), &home_env, &[])?;
-        let args = add_args(server, &bin, &server_env(ctx, server));
+        let name = registered_name(server);
+        ui.detail(&format!("codex mcp add {name}"));
+        run_cli(env, &program, &remove_args(name), &home_env, &[])?;
+        let args = add_args(name, &bin, &server_env(ctx, server));
         let res = run_cli(env, &program, &args, &home_env, &[])?;
         if !res.status.success() {
             let state = if out.servers_done.is_empty() {
@@ -91,7 +92,7 @@ pub fn register(env: &Env, ui: &mut Ui, ctx: &Ctx) -> Result<Outcome> {
             };
             out.failure = Some(
                 Error::command(format!(
-                    "`codex mcp add {server}` failed: {}",
+                    "`codex mcp add {name}` failed: {}",
                     stderr_text(&res)
                 ))
                 .with_state(format!("registered before the failure: {state}"))
@@ -101,11 +102,11 @@ pub fn register(env: &Env, ui: &mut Ui, ctx: &Ctx) -> Result<Outcome> {
             );
             break;
         }
-        out.servers_done.push(server.clone());
+        out.servers_done.push(name.to_string());
         out.registered.push(Registration {
             kind: "mcp".into(),
             harness: "codex".into(),
-            server: server.clone(),
+            server: name.to_string(),
             path: None,
         });
     }
@@ -118,7 +119,7 @@ pub fn register(env: &Env, ui: &mut Ui, ctx: &Ctx) -> Result<Outcome> {
     Ok(out)
 }
 
-/// Removes the registrations of `servers` from Codex.
+/// Removes the registrations of `servers`, by their registered names, from Codex.
 pub fn unregister(env: &Env, ui: &mut Ui, home: &Path, servers: &[String]) -> Result<Outcome> {
     let mut out = Outcome::default();
     let Some(program) = env.cli_program(Harness::Codex) else {
@@ -158,7 +159,8 @@ pub fn unregister(env: &Env, ui: &mut Ui, home: &Path, servers: &[String]) -> Re
 /// What the Codex edits need to know about this run.
 #[derive(Debug, Clone, Default)]
 pub struct Opts<'a> {
-    /// Servers managed in this run (registered, or already present).
+    /// Servers managed in this run (registered, or already present), by their
+    /// registered names.
     pub servers: &'a [String],
     /// Palette read-only tool names; `None` when they could not be read.
     pub palette_tools: Option<&'a [String]>,
@@ -211,8 +213,13 @@ pub fn config_edits(
     let mut out = EditOutcome::default();
     let manages = |s: &str| opts.servers.iter().any(|x| x == s);
 
-    if manages("dispatch") {
-        approve_tools(doc, "dispatch", &DISPATCH_PREAPPROVED_TOOLS, &mut out);
+    if manages(DISPATCH_REGISTERED_NAME) {
+        approve_tools(
+            doc,
+            DISPATCH_REGISTERED_NAME,
+            &DISPATCH_PREAPPROVED_TOOLS,
+            &mut out,
+        );
     }
 
     if manages("palette")
@@ -260,7 +267,7 @@ mod tests {
     use super::*;
     use crate::harness::test_ctx;
 
-    const CONFIG: &str = "# my codex config\nmodel = \"gpt-6\"  # main model\n\n[mcp_servers.dispatch]\ncommand = \"/b/dispatch\"\nargs = []\n\n[mcp_servers.dispatch.env]\nSLATE_HARNESS = \"codex\"\n\n[mcp_servers.palette]\ncommand = \"/b/palette\"\n\n[features.code_mode]\nexcluded_tool_namespaces = [\"mcp__other\"]\n\n[tui]\ntheme = \"dark\" # keep\n";
+    const CONFIG: &str = "# my codex config\nmodel = \"gpt-6\"  # main model\n\n[mcp_servers.slate-dispatch]\ncommand = \"/b/dispatch\"\nargs = []\n\n[mcp_servers.slate-dispatch.env]\nSLATE_HARNESS = \"codex\"\n\n[mcp_servers.palette]\ncommand = \"/b/palette\"\n\n[features.code_mode]\nexcluded_tool_namespaces = [\"mcp__other\"]\n\n[tui]\ntheme = \"dark\" # keep\n";
 
     fn opts<'a>(
         servers: &'a [String],
@@ -274,8 +281,9 @@ mod tests {
         }
     }
 
+    /// The servers a run manages, by their registered names.
     fn servers() -> Vec<String> {
-        vec!["dispatch".into(), "palette".into()]
+        vec!["slate-dispatch".into(), "palette".into()]
     }
 
     #[test]
@@ -320,7 +328,7 @@ mod tests {
         for t in DISPATCH_PREAPPROVED_TOOLS {
             assert!(
                 text.contains(&format!(
-                    "[mcp_servers.dispatch.tools.{t}]\napproval_mode = \"approve\"\n"
+                    "[mcp_servers.slate-dispatch.tools.{t}]\napproval_mode = \"approve\"\n"
                 )),
                 "{t}: {text}"
             );
@@ -336,7 +344,7 @@ mod tests {
         assert!(!text.contains("default_tools_approval_mode"), "{text}");
         assert!(!text.contains("direct_only_tool_namespaces"), "{text}");
         let parsed: toml::Table = toml::from_str(&text).unwrap();
-        let dispatch = parsed["mcp_servers"]["dispatch"].as_table().unwrap();
+        let dispatch = parsed["mcp_servers"]["slate-dispatch"].as_table().unwrap();
         assert_eq!(dispatch["env"]["SLATE_HARNESS"].as_str(), Some("codex"));
         let mut approved: Vec<&str> = dispatch["tools"]
             .as_table()
@@ -400,7 +408,7 @@ mod tests {
     #[test]
     fn a_table_that_is_not_a_table_is_refused_and_the_other_edits_still_apply() {
         let file = Path::new("/h/config.toml");
-        let src = "[mcp_servers.dispatch]\ncommand = \"d\"\ntools = 3\n\n[mcp_servers.palette]\ncommand = \"p\"\n";
+        let src = "[mcp_servers.slate-dispatch]\ncommand = \"d\"\ntools = 3\n\n[mcp_servers.palette]\ncommand = \"p\"\n";
         let mut doc = TomlDoc::parse(src).unwrap();
         let s = servers();
         let tools = vec!["palette_read".to_string()];
@@ -468,7 +476,7 @@ mod tests {
         let state = Path::new("/h/.codex").join("slate-agent-kit");
         assert!(
             out.manual[0].starts_with(&format!(
-                "CODEX_HOME=/h/.codex /definitely/not/there mcp add dispatch --env SLATE_AGENT_STATE_HOME={} --env SLATE_HARNESS=codex -- ",
+                "CODEX_HOME=/h/.codex /definitely/not/there mcp add slate-dispatch --env SLATE_AGENT_STATE_HOME={} --env SLATE_HARNESS=codex -- ",
                 state.display()
             )),
             "{:?}",

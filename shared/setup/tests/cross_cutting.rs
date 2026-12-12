@@ -624,14 +624,18 @@ fn a_failing_registration_names_what_failed_the_state_and_the_fix() {
         out.out
     );
     assert!(
-        out.out.contains("registered before the failure: dispatch"),
+        out.out
+            .contains("registered before the failure: slate-dispatch"),
         "{}",
         out.out
     );
     assert!(out.out.contains("fix:"), "{}", out.out);
     // What was done before the failure is in the manifest, so uninstall can reverse it.
     let manifest = fs::read_to_string(sb.home().join(".codex-agent-kit-manifest.toml")).unwrap();
-    assert!(manifest.contains("server = \"dispatch\""), "{manifest}");
+    assert!(
+        manifest.contains("server = \"slate-dispatch\""),
+        "{manifest}"
+    );
     assert!(!manifest.contains("server = \"palette\""), "{manifest}");
     assert!(sb.home().join("AGENTS.md").is_file());
 }

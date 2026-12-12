@@ -42,6 +42,9 @@ struct Target {
     plan: retire::Plan,
     /// The retired servers no longer registered with the harness, once the plan's first part ran.
     gone: Vec<String>,
+    /// The registrations under an earlier name, split off `plan` when the run
+    /// applies it; they go once the new name is registered.
+    renames: retire::Plan,
 }
 
 /// The manifest name of the `mcp` command.
@@ -98,6 +101,12 @@ pub fn run(env: &Env, ui: &mut Ui, opts: &Options) -> Result<Report> {
     let servers: Vec<String> = crate::descriptor::KNOWN_SERVERS
         .iter()
         .map(|s| s.to_string())
+        .collect();
+    // The names the harnesses know the servers by, for the summary and for an
+    // uninstall whose manifest records no registration.
+    let registered: Vec<String> = servers
+        .iter()
+        .map(|s| crate::harness::registered_name(s).to_string())
         .collect();
     let home_of = |h: Harness| opts.home.clone().unwrap_or_else(|| env.harness_home(h));
 
@@ -161,6 +170,7 @@ pub fn run(env: &Env, ui: &mut Ui, opts: &Options) -> Result<Report> {
                 retirement,
                 plan,
                 gone: Vec::new(),
+                renames: retire::Plan::default(),
             });
         }
     }
@@ -170,7 +180,7 @@ pub fn run(env: &Env, ui: &mut Ui, opts: &Options) -> Result<Report> {
     if opts.uninstall {
         for h in &harnesses {
             let home = home_of(*h);
-            let names = recorded_or(&home, *h, &servers);
+            let names = recorded_or(&home, *h, &registered);
             ui.line(&format!(
                 "  Unregister {} from {} ({})",
                 names.join(", "),
@@ -190,7 +200,7 @@ pub fn run(env: &Env, ui: &mut Ui, opts: &Options) -> Result<Report> {
         for t in &targets {
             ui.line(&format!(
                 "  Register {} with {} ({})",
-                servers.join(", "),
+                registered.join(", "),
                 t.harness.product(),
                 t.home.display()
             ));
@@ -220,7 +230,7 @@ pub fn run(env: &Env, ui: &mut Ui, opts: &Options) -> Result<Report> {
             let layout = Layout::new(*h, &home);
             let manifest = Manifest::load(&layout.manifest_dir, MCP_KIT, *h)?
                 .unwrap_or_else(|| Manifest::new(MCP_KIT));
-            let names = recorded_servers(&manifest, *h, &servers);
+            let names = recorded_servers(&manifest, *h, &registered);
             serve::unserve(env, ui, *h, &home, &names, &manifest, &mut report)?;
             Manifest::delete(&layout.manifest_dir, MCP_KIT, *h)?;
             created::remove_empty(ui, &manifest.created_dirs);
@@ -233,6 +243,11 @@ pub fn run(env: &Env, ui: &mut Ui, opts: &Options) -> Result<Report> {
     // The servers of every harness are unregistered before any retired
     // binary is removed, so that a harness that still has one registered keeps
     // it for the whole run.
+    for t in &mut targets {
+        let (now, renames) = t.plan.split_renamed();
+        t.plan = now;
+        t.renames = renames;
+    }
     for t in &mut targets {
         if t.plan.is_empty() {
             continue;
@@ -331,7 +346,24 @@ pub fn run(env: &Env, ui: &mut Ui, opts: &Options) -> Result<Report> {
         let manual_before = report.manual.len();
         ui.blank();
         ui.line(h.product());
-        let _registered = serve::serve(env, ui, &input, &mut t.manifest, &mut report)?;
+        let registered = serve::serve(env, ui, &input, &mut t.manifest, &mut report)?;
+        let (renames, left) = t.renames.keeping_renames_to(&registered);
+        if !renames.is_empty() {
+            retire::apply(
+                env,
+                ui,
+                &t.retirement,
+                &renames,
+                &mut t.manifest,
+                &mut report,
+            )?;
+        }
+        for (old, new) in left {
+            report.note(format!(
+                "{old} stays registered with {} because {new} was not registered in this run; the next run moves it",
+                h.product()
+            ));
+        }
         if report.manual.len() > manual_before {
             report.problems.push(
                 Error::command(format!(

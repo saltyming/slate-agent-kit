@@ -67,13 +67,13 @@ fn mcp_installs_binaries_registers_every_harness_and_uninstalls() {
     let settings = fs::read_to_string(claude_home.join("settings.json")).unwrap();
     assert!(
         settings.contains("mcp__palette__palette_status")
-            && settings.contains("mcp__dispatch__dispatch_consult"),
+            && settings.contains("mcp__slate-dispatch__dispatch_consult"),
         "{settings}"
     );
     let cfg: toml::Table =
         toml::from_str(&fs::read_to_string(codex_home.join("config.toml")).unwrap()).unwrap();
     assert_eq!(
-        cfg["mcp_servers"]["dispatch"]["tools"]["dispatch_consult"]["approval_mode"].as_str(),
+        cfg["mcp_servers"]["slate-dispatch"]["tools"]["dispatch_consult"]["approval_mode"].as_str(),
         Some("approve")
     );
     assert!(
@@ -113,7 +113,7 @@ fn mcp_installs_binaries_registers_every_harness_and_uninstalls() {
     assert!(
         !fs::read_to_string(claude_home.join("settings.json"))
             .unwrap()
-            .contains("mcp__dispatch__")
+            .contains("mcp__slate-dispatch__")
     );
     let cfg_after: toml::Table =
         toml::from_str(&fs::read_to_string(codex_home.join("config.toml")).unwrap()).unwrap();

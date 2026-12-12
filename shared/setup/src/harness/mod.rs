@@ -1,12 +1,20 @@
 //! Server registration and native configuration, shared across the four harnesses.
 //!
-//! Owns the per-server environment, the command lines of the harness CLIs, and
-//! the types the install steps exchange. The per-harness behaviour lives in the
-//! `claude`, `codex`, `kimi` and `agy` submodules. It does not decide when to register;
-//! `install` and `mcp` do.
+//! Owns the per-server environment, the name each server is registered under,
+//! the command lines of the harness CLIs, and the types the install steps
+//! exchange. The per-harness behaviour lives in the `claude`, `codex`, `kimi`
+//! and `agy` submodules. It does not decide when to register; `install` and
+//! `mcp` do.
 //!
-//! Main entry points: [`Ctx`], [`server_env`], [`DISPATCH_PREAPPROVED_TOOLS`],
-//! [`shell_quote`], [`Outcome`], [`SubagentPrefs`] and [`run_cli`].
+//! A server is named by its binary (`dispatch`, `palette`) in the descriptor,
+//! the binaries step and [`Ctx::servers`]. Wherever a harness sees it (the
+//! registration command lines, configuration keys and approval entries, the
+//! Kimi plugin, the manifest's registration records and [`Outcome`]) it goes by
+//! its registered name, [`registered_name`].
+//!
+//! Main entry points: [`Ctx`], [`server_env`], [`registered_name`],
+//! [`DISPATCH_PREAPPROVED_TOOLS`], [`shell_quote`], [`Outcome`],
+//! [`SubagentPrefs`] and [`run_cli`].
 
 pub mod agy;
 pub mod claude;
@@ -64,6 +72,35 @@ impl Ctx {
     pub fn layout(&self) -> crate::layout::Layout {
         crate::layout::Layout::new(self.harness, &self.home)
     }
+}
+
+/// The name the dispatch server is registered under in every harness.
+///
+/// The Claude desktop app keeps a list of server names for its own features
+/// and starts Claude Code with that list as `deniedMcpServers`; `dispatch` is
+/// on it, so a server registered as `dispatch` never starts in a desktop
+/// session. The binary keeps its name. The dispatch server names its own entry
+/// with the same value when it starts a codex backend
+/// (`shared/mcp-servers/dispatch/src/backend.rs`).
+pub const DISPATCH_REGISTERED_NAME: &str = "slate-dispatch";
+
+/// The name `server`, a binary name, is registered under in a harness.
+pub fn registered_name(server: &str) -> &str {
+    match server {
+        "dispatch" => DISPATCH_REGISTERED_NAME,
+        other => other,
+    }
+}
+
+/// The binary name of the server registered as `name`: the known server whose
+/// [`registered_name`] it is, or `name` itself, which is how every server
+/// retired before 26.12.2 was registered.
+pub fn binary_name(name: &str) -> &str {
+    crate::descriptor::KNOWN_SERVERS
+        .iter()
+        .find(|s| registered_name(s) == name)
+        .copied()
+        .unwrap_or(name)
 }
 
 /// The dispatch tools pre-approved where the harness grants approval per tool:
@@ -171,7 +208,7 @@ pub struct Outcome {
     pub notes: Vec<String>,
     /// Commands the user has to run because the installer could not.
     pub manual: Vec<String>,
-    /// Servers that ended up registered under a name the installer manages.
+    /// Servers that ended up registered, or removed, by their registered names.
     pub servers_done: Vec<String>,
     /// Backups made while registering, as `(original, backup)`.
     pub backups: Vec<(PathBuf, PathBuf)>,
@@ -345,6 +382,52 @@ mod tests {
             Some("/x/kimi")
         );
         assert_eq!(get(&server_env(&ctx, "palette"), "KIMI_CODE_HOME"), None);
+    }
+
+    /// The `deniedMcpServers` names the Claude desktop app passed to a Claude
+    /// Code session on 2026-12-13 (Claude Code 2.1.345).
+    const DESKTOP_DENIED: [&str; 26] = [
+        "claude browser",
+        "claude code android emulator",
+        "claude code ios simulator",
+        "claude preview",
+        "claude for chrome",
+        "framebuffer",
+        "window halo",
+        "ccd connectors",
+        "ccd session",
+        "ccd settings",
+        "ccd turn",
+        "ccd view",
+        "claude in chrome",
+        "computer use",
+        "cowork",
+        "cowork onboarding",
+        "dev debug",
+        "dispatch",
+        "mcp registry",
+        "plugins",
+        "remote devices",
+        "scheduled tasks",
+        "session info",
+        "skills",
+        "ccd host",
+        "ccd window",
+    ];
+
+    #[test]
+    fn registered_names_stay_off_the_desktop_app_list_and_map_back() {
+        assert_eq!(registered_name("dispatch"), "slate-dispatch");
+        assert_eq!(registered_name("palette"), "palette");
+        assert_eq!(registered_name("aside"), "aside");
+        for s in crate::descriptor::KNOWN_SERVERS {
+            let name = registered_name(s);
+            let spaced = name.to_lowercase().replace(['-', '_'], " ");
+            assert!(!DESKTOP_DENIED.contains(&spaced.as_str()), "{name}");
+            assert_eq!(binary_name(name), s);
+        }
+        assert_eq!(binary_name("dispatch"), "dispatch");
+        assert_eq!(binary_name("aside"), "aside");
     }
 
     #[test]

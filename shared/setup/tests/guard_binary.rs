@@ -72,7 +72,7 @@ fn a_prebuilt_install_places_records_and_removes_the_guard_on_unix() {
     assert_eq!(manifest_text(&sb).contains(GUARD), !cfg!(windows));
     assert_eq!(warning_lines(&out.out), 0, "{}", out.out);
     let names: Vec<String> = sb.added_servers().into_iter().map(|(n, _)| n).collect();
-    assert_eq!(names, ["dispatch", "palette"], "not registered");
+    assert_eq!(names, ["slate-dispatch", "palette"], "not registered");
     let requests = server.requests.lock().unwrap().clone();
     assert_eq!(
         requests.iter().any(|r| r.contains(GUARD)),
@@ -210,7 +210,7 @@ fn a_build_install_places_the_guard_from_the_checkout() {
     // dispatch, palette through its own manifest, and the guard on Linux and macOS.
     assert_eq!(builds.len(), if cfg!(windows) { 2 } else { 3 });
     let names: Vec<String> = sb.added_servers().into_iter().map(|(n, _)| n).collect();
-    assert_eq!(names, ["dispatch", "palette"], "not registered");
+    assert_eq!(names, ["slate-dispatch", "palette"], "not registered");
 
     let out = sb.run("uninstall", &[]);
     assert_eq!(out.code, 0, "{}", out.out);

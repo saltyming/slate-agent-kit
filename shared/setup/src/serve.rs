@@ -13,7 +13,10 @@ use crate::binaries::{binary_path, read_only_tools};
 use crate::config::{ConfigDoc, ConfigRecord, JsonDoc, Restored, TomlDoc, restore};
 use crate::env::{Env, Harness};
 use crate::error::{Error, Result};
-use crate::harness::{self, Ctx, EditOutcome, SubagentPrefs, agy, claude, codex, kimi};
+use crate::harness::{
+    self, Ctx, DISPATCH_REGISTERED_NAME, EditOutcome, SubagentPrefs, agy, claude, codex, kimi,
+    registered_name,
+};
 use crate::manifest::Manifest;
 use crate::report::Report;
 use crate::ui::Ui;
@@ -125,7 +128,7 @@ fn apply_config(
                 .any(|s| s == "palette")
                 .then_some(tools)
                 .flatten();
-            let dispatch = registered.iter().any(|s| s == "dispatch");
+            let dispatch = registered.iter().any(|s| s == DISPATCH_REGISTERED_NAME);
             let out = claude::settings_edits(
                 &mut doc,
                 file,
@@ -162,12 +165,13 @@ fn apply_config(
             };
             let mut managed: Vec<String> = registered.to_vec();
             for s in &input.ctx.servers {
+                let name = registered_name(s);
                 let has_table = matches!(
-                    doc.get(&["mcp_servers", s]),
+                    doc.get(&["mcp_servers", name]),
                     Ok(Some(crate::json::Json::Object(_)))
                 );
-                if has_table && !managed.contains(s) {
-                    managed.push(s.clone());
+                if has_table && !managed.iter().any(|m| m == name) {
+                    managed.push(name.to_string());
                 }
             }
             let opts = codex::Opts {
@@ -222,7 +226,7 @@ fn apply_config(
                     return Ok(());
                 }
             };
-            let dispatch = registered.iter().any(|s| s == "dispatch");
+            let dispatch = registered.iter().any(|s| s == DISPATCH_REGISTERED_NAME);
             let palette = registered
                 .iter()
                 .any(|s| s == "palette")
@@ -244,7 +248,7 @@ fn apply_config(
 
 /// Registers the servers, then edits the harness configuration.
 ///
-/// Returns the servers that were registered in this run.
+/// Returns the servers that were registered in this run, by their registered names.
 pub fn serve(
     env: &Env,
     ui: &mut Ui,

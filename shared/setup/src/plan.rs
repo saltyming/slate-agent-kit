@@ -14,7 +14,7 @@ use crate::config::{ConfigDoc, TomlDoc};
 use crate::descriptor::LoadMode;
 use crate::env::{Env, Harness};
 use crate::error::{Error, Result};
-use crate::harness::{SubagentPrefs, agy, claude, codex, kimi};
+use crate::harness::{self, SubagentPrefs, agy, claude, codex, kimi};
 use crate::kit::{Kit, PrefsState, on_path};
 use crate::legacy;
 use crate::manifest::Manifest;
@@ -271,16 +271,21 @@ fn preview_config(kit: &Kit, plan: &Plan) -> Vec<(PathBuf, Vec<String>)> {
                 return Vec::new();
             };
             // The tables `codex mcp add` will write are simulated so their keys show up.
-            for s in &plan.servers {
-                if doc.get(&["mcp_servers", s]).ok().flatten().is_none() {
+            let names: Vec<String> = plan
+                .servers
+                .iter()
+                .map(|s| harness::registered_name(s).to_string())
+                .collect();
+            for name in &names {
+                if doc.get(&["mcp_servers", name]).ok().flatten().is_none() {
                     let _ = doc.set(
-                        &["mcp_servers", s, "command"],
+                        &["mcp_servers", name, "command"],
                         &crate::json::Json::str("..."),
                     );
                 }
             }
             let opts = codex::Opts {
-                servers: &plan.servers,
+                servers: &names,
                 palette_tools: plan
                     .servers
                     .iter()
@@ -529,18 +534,27 @@ pub fn build(
         }
     }
 
+    let servers = if kind == Kind::Configure {
+        kit.servers()
+    } else {
+        servers
+    };
+    // A registration under an old name is retired only by a run that
+    // registers the new one; `--binaries skip` registers nothing.
+    let registers: Vec<String> = servers
+        .iter()
+        .map(|s| harness::registered_name(s).to_string())
+        .collect();
+    let (retire, _) =
+        retire::plan(env, &retire::Context::for_kit(kit)).keeping_renames_to(&registers);
     let mut plan = Plan {
         kind,
         binaries: binaries_req,
-        servers: if kind == Kind::Configure {
-            kit.servers()
-        } else {
-            servers
-        },
+        servers,
         roots: choices.roots.clone(),
         files,
         stale,
-        retire: retire::plan(env, &retire::Context::for_kit(kit)),
+        retire,
         prefs: prefs_plans,
         custom,
         custom_dir,
@@ -687,7 +701,8 @@ pub fn print_summary(ui: &mut Ui, env: &Env, kit: &Kit, plan: &Plan) {
         ui.line("  Server registration");
         for s in &plan.servers {
             let bin = binaries::binary_path(env, &kit.bin_dir, s);
-            ui.line(&format!("    {s} -> {}", bin.display()));
+            let name = harness::registered_name(s);
+            ui.line(&format!("    {name} -> {}", bin.display()));
         }
         if !plan.roots.is_empty() {
             ui.line(&format!("    workspace roots: {}", plan.roots.join(", ")));

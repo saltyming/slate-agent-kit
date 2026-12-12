@@ -36,8 +36,9 @@ This manual is the user's standing instruction. Where the harness's defaults lea
 
 ## Slate MCP In Antigravity
 
-- `dispatch` and `palette` are registered in `$HOME/.gemini/config/mcp_config.json`
-  by the kit installer and called through `call_mcp_tool`. The installer
+- `dispatch` and `palette` are registered as `slate-dispatch` and `palette` in
+  `$HOME/.gemini/config/mcp_config.json` by the kit installer and called
+  through `call_mcp_tool` under those names. The installer
   pre-approves `dispatch_consult`, `dispatch_status`, `dispatch_list`,
   `dispatch_logs`, `dispatch_backends` and the palette read tools in
   `permissions.allow`; every other tool asks the user.

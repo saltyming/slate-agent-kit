@@ -6,7 +6,9 @@
 //! restore the configuration keys recorded for that server, unregister it,
 //! remove its binary unless another kit's manifest lists it, and drop from the
 //! manifest only what succeeded. It never touches a server the new
-//! installation registers. The installation it runs for is a [`Context`]: a
+//! installation registers, and a registration it retires because the server's
+//! registered name changed loses only the registration: the binary stays for
+//! the new one. The installation it runs for is a [`Context`]: a
 //! kit's install and configure build one from the kit, and `slate-setup mcp`
 //! builds one from its own manifest, so both retire the same way.
 //!
@@ -17,7 +19,7 @@ use crate::binaries::{self, exe_name};
 use crate::config::{ConfigRecord, Restored};
 use crate::env::{Env, Harness};
 use crate::error::{Error, Result};
-use crate::harness::{self, agy, claude, codex, kimi};
+use crate::harness::{self, agy, binary_name, claude, codex, kimi, registered_name};
 use crate::kit::Kit;
 use crate::layout::Layout;
 use crate::manifest::{Manifest, manifest_path, other_manifests_listing};
@@ -38,7 +40,8 @@ use std::path::{Path, PathBuf};
 pub struct Context {
     /// The manifest of the earlier installation, if any.
     pub prior: Option<Manifest>,
-    /// The servers this installation registers; none of them is retired.
+    /// The servers this installation registers, by binary name; none of them
+    /// is retired, and none of their binaries.
     pub keep: Vec<String>,
     /// The harness.
     pub harness: Harness,
@@ -64,7 +67,7 @@ pub struct Context {
 pub struct Sibling {
     /// The manifest file.
     pub manifest: PathBuf,
-    /// The servers that run keeps for it; it retires the others.
+    /// The servers that run keeps for it, by binary name; it retires the others.
     pub keep: Vec<String>,
 }
 
@@ -114,8 +117,9 @@ impl Context {
         }
     }
 
-    /// True when `manifest` is a sibling that retires `server` in this run, so
-    /// that its listing of the server's binary is not a reason to keep it.
+    /// True when `manifest` is a sibling that retires `server`, a binary name,
+    /// in this run, so that its listing of the server's binary is not a reason
+    /// to keep it.
     fn retires_alongside(&self, manifest: &Path, server: &str) -> bool {
         self.siblings.iter().any(|s| {
             crate::util::same_path(&s.manifest, manifest) && !s.keep.iter().any(|k| k == server)
@@ -149,11 +153,16 @@ impl BinaryPlan {
     }
 }
 
-/// One server the earlier release installed and the new kit no longer lists.
+/// One server the earlier release installed and the new kit no longer lists,
+/// or no longer registers under that name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RetiredServer {
-    /// Server name.
+    /// The name the server was registered under.
     pub name: String,
+    /// The name the new installation registers the same binary under, when the
+    /// server is retired only because its registered name changed; its binary
+    /// is then not retired.
+    pub renamed_to: Option<String>,
     /// The manifest records its registration with the harness CLI (Claude Code, Codex, agy).
     pub registered: bool,
     /// The Kimi plugin the installer wrote lists it.
@@ -177,6 +186,50 @@ impl Plan {
     /// True when nothing is retired.
     pub fn is_empty(&self) -> bool {
         self.servers.is_empty()
+    }
+
+    /// The part of the plan that holds `servers`, with their keys.
+    fn part(&self, servers: Vec<RetiredServer>) -> Plan {
+        let names: Vec<String> = servers.iter().map(|s| s.name.clone()).collect();
+        Plan {
+            keys: self
+                .keys
+                .iter()
+                .filter_map(|k| server_part(k, &names))
+                .collect(),
+            servers,
+        }
+    }
+
+    /// Splits the plan into the servers that are gone and those retired only
+    /// because their registered name changed ([`RetiredServer::renamed_to`]).
+    ///
+    /// A renamed registration is retired only once the new name is registered,
+    /// so a run that fails before then, or registers nothing, leaves the server
+    /// reachable under its old name.
+    pub fn split_renamed(&self) -> (Plan, Plan) {
+        let (renamed, gone): (Vec<_>, Vec<_>) = self
+            .servers
+            .iter()
+            .cloned()
+            .partition(|s| s.renamed_to.is_some());
+        (self.part(gone), self.part(renamed))
+    }
+
+    /// The plan without the renamed registrations whose new name is not in
+    /// `registered` (registered names), and those registrations as
+    /// `(old name, new name)`: they stay registered under the old name.
+    pub fn keeping_renames_to(&self, registered: &[String]) -> (Plan, Vec<(String, String)>) {
+        let (kept, left): (Vec<_>, Vec<_>) = self.servers.iter().cloned().partition(|s| {
+            s.renamed_to
+                .as_ref()
+                .is_none_or(|n| registered.iter().any(|r| r == n))
+        });
+        let left = left
+            .into_iter()
+            .map(|s| (s.name, s.renamed_to.unwrap_or_default()))
+            .collect();
+        (self.part(kept), left)
     }
 }
 
@@ -216,12 +269,15 @@ pub fn plan(env: &Env, ctx: &Context) -> Plan {
     let Some(prior) = &ctx.prior else {
         return Plan::default();
     };
+    // The harness and the manifest's registrations know a server by its
+    // registered name; `keep` and the binaries go by the binary name.
     let keep = &ctx.keep;
+    let kept_names: Vec<&str> = keep.iter().map(|k| registered_name(k)).collect();
     let platform = env.platform();
     let harness = ctx.harness.name();
     let mut names: Vec<String> = Vec::new();
     let add = |n: &str, names: &mut Vec<String>| {
-        if !keep.iter().any(|k| k == n) && !names.iter().any(|x| x == n) {
+        if !kept_names.contains(&n) && !names.iter().any(|x| x == n) {
             names.push(n.to_string());
         }
     };
@@ -248,8 +304,9 @@ pub fn plan(env: &Env, ctx: &Context) -> Plan {
         }
         if let Some(n) = b.file_name().map(|n| n.to_string_lossy().into_owned())
             && let Some(server) = binary_server_name(&platform, &n)
+            && !names.iter().any(|x| binary_name(x) == server)
         {
-            add(&server, &mut names);
+            add(registered_name(&server), &mut names);
         }
     }
     if names.is_empty() {
@@ -257,32 +314,41 @@ pub fn plan(env: &Env, ctx: &Context) -> Plan {
     }
     let own = &ctx.own_manifest;
     let homes = crate::layout::manifest_dirs(env, std::slice::from_ref(&ctx.manifest_dir));
+    // Two retired names of one binary (an old and a new registration) plan the
+    // binary once, under the first; `apply_binaries` waits for both.
+    let mut claimed: Vec<&str> = Vec::new();
     let servers = names
         .iter()
         .map(|name| {
-            let exe = exe_name(&platform, name);
-            let binary = prior
-                .binaries
-                .iter()
-                .find(|b| b.file_name().is_some_and(|f| f.to_string_lossy() == exe))
-                .map(|b| {
-                    if !b.exists() {
-                        return BinaryPlan::Missing(b.clone());
-                    }
-                    let keepers = binaries::keepers_of(env, b);
-                    match other_manifests_listing(&homes, own, &keepers)
-                        .into_iter()
-                        .find(|m| !ctx.retires_alongside(m, name))
-                    {
-                        Some(by) => BinaryPlan::Keep {
-                            path: b.clone(),
-                            by,
-                        },
-                        None => BinaryPlan::Remove(b.clone()),
-                    }
-                });
+            let bin_name = binary_name(name);
+            let kept_binary = keep.iter().any(|k| k == bin_name);
+            let plans_binary = !kept_binary && !claimed.contains(&bin_name);
+            claimed.push(bin_name);
+            let exe = exe_name(&platform, bin_name);
+            // The binary of a server this installation registers under a new
+            // name is not retired with the old registration.
+            let listed = prior.binaries.iter().find(|b| {
+                plans_binary && b.file_name().is_some_and(|f| f.to_string_lossy() == exe)
+            });
+            let binary = listed.map(|b| {
+                if !b.exists() {
+                    return BinaryPlan::Missing(b.clone());
+                }
+                let keepers = binaries::keepers_of(env, b);
+                match other_manifests_listing(&homes, own, &keepers)
+                    .into_iter()
+                    .find(|m| !ctx.retires_alongside(m, bin_name))
+                {
+                    Some(by) => BinaryPlan::Keep {
+                        path: b.clone(),
+                        by,
+                    },
+                    None => BinaryPlan::Remove(b.clone()),
+                }
+            });
             RetiredServer {
                 name: name.clone(),
+                renamed_to: kept_binary.then(|| registered_name(bin_name).to_string()),
                 registered: prior
                     .registrations
                     .iter()
@@ -316,7 +382,7 @@ pub fn print_summary(ui: &mut Ui, plan: &Plan) {
         return;
     }
     ui.blank();
-    ui.line("  Servers the new release no longer ships");
+    ui.line("  Servers the new release no longer registers");
     for s in &plan.servers {
         let how = if s.registered {
             "unregister"
@@ -325,7 +391,12 @@ pub fn print_summary(ui: &mut Ui, plan: &Plan) {
         } else {
             "forget (no registration recorded)"
         };
-        ui.line(&format!("    {how} {}", s.name));
+        let renamed = s
+            .renamed_to
+            .as_ref()
+            .map(|n| format!(" (registered as {n} from now on)"))
+            .unwrap_or_default();
+        ui.line(&format!("    {how} {}{renamed}", s.name));
         match &s.binary {
             Some(BinaryPlan::Remove(p)) => ui.line(&format!("    remove {}", p.display())),
             Some(BinaryPlan::Keep { path, by }) => ui.line(&format!(
@@ -435,7 +506,7 @@ pub fn apply_servers(
         return Ok(Vec::new());
     }
     ui.blank();
-    ui.line("Servers the new release no longer ships");
+    ui.line("Servers the new release no longer registers");
 
     let mut files: Vec<PathBuf> = plan.keys.iter().map(|k| k.file.clone()).collect();
     files.sort();
@@ -548,11 +619,15 @@ pub fn apply_binaries(
         let Some(binary) = &s.binary else {
             continue;
         };
-        if !gone.contains(&s.name) {
+        let still = plan
+            .servers
+            .iter()
+            .find(|o| binary_name(&o.name) == binary_name(&s.name) && !gone.contains(&o.name));
+        if let Some(o) = still {
             report.note(format!(
                 "{} stays while {} is still registered; run the commands listed below, then `{}`",
                 binary.path().display(),
-                s.name,
+                o.name,
                 ctx.rerun
             ));
             continue;
@@ -719,7 +794,7 @@ mod tests {
     #[test]
     fn the_plan_retires_what_the_manifest_recorded_and_the_context_does_not_keep() {
         let mut prior = Manifest::new("slate-agent-kit-mcp");
-        for server in ["aside", "dispatch"] {
+        for server in ["aside", "slate-dispatch"] {
             prior.record_registration(Registration {
                 kind: "mcp".into(),
                 harness: "claude".into(),
@@ -746,6 +821,166 @@ mod tests {
             planned.servers[0].binary, None,
             "no binary is recorded for it, so none is removed"
         );
+        assert_eq!(planned.servers[0].renamed_to, None);
+    }
+
+    #[test]
+    fn a_registration_under_an_earlier_name_is_retired_and_its_binary_stays() {
+        let dir = tempfile::tempdir().unwrap();
+        let env = Env::for_home(dir.path());
+        let binary = dir.path().join(exe_name(&env.platform(), "dispatch"));
+        fs::write(&binary, "dispatch").unwrap();
+        let mut prior = Manifest::new(crate::mcp::MCP_KIT);
+        prior.record_binary(&binary);
+        for server in ["dispatch", "palette"] {
+            prior.record_registration(Registration {
+                kind: "mcp".into(),
+                harness: "claude".into(),
+                server: server.into(),
+                path: None,
+            });
+        }
+        prior.config.push(rec(
+            &["permissions", "allow"],
+            &[
+                "mcp__dispatch__dispatch_consult",
+                "mcp__palette__palette_status",
+            ],
+        ));
+        let home = env.default_home(Harness::Claude);
+        let layout = Layout::new(Harness::Claude, &home);
+        let keep = vec!["dispatch".to_string(), "palette".to_string()];
+        let ctx = Context::for_mcp(Harness::Claude, &home, &layout, Some(prior), &keep, &[]);
+        let planned = plan(&env, &ctx);
+        assert_eq!(
+            planned.servers,
+            vec![RetiredServer {
+                name: "dispatch".into(),
+                renamed_to: Some("slate-dispatch".into()),
+                registered: true,
+                in_plugin: false,
+                binary: None,
+            }]
+        );
+        assert_eq!(planned.keys.len(), 1);
+        assert_eq!(
+            planned.keys[0].added,
+            vec!["mcp__dispatch__dispatch_consult".to_string()]
+        );
+        assert!(planned.servers[0].binary.is_none());
+    }
+
+    fn retired(name: &str, renamed_to: Option<&str>) -> RetiredServer {
+        RetiredServer {
+            name: name.into(),
+            renamed_to: renamed_to.map(str::to_string),
+            registered: true,
+            in_plugin: false,
+            binary: None,
+        }
+    }
+
+    #[test]
+    fn renamed_registrations_split_off_with_their_keys_and_wait_for_the_new_name() {
+        let plan = Plan {
+            servers: vec![
+                retired("aside", None),
+                retired("dispatch", Some("slate-dispatch")),
+            ],
+            keys: vec![rec(
+                &["permissions", "allow"],
+                &["mcp__aside__aside_codex", "mcp__dispatch__dispatch_consult"],
+            )],
+        };
+        let (gone, renamed) = plan.split_renamed();
+        assert_eq!(gone.servers, vec![retired("aside", None)]);
+        assert_eq!(
+            gone.keys[0].added,
+            vec!["mcp__aside__aside_codex".to_string()]
+        );
+        assert_eq!(
+            renamed.servers,
+            vec![retired("dispatch", Some("slate-dispatch"))]
+        );
+        assert_eq!(
+            renamed.keys[0].added,
+            vec!["mcp__dispatch__dispatch_consult".to_string()]
+        );
+
+        let (kept, left) = renamed.keeping_renames_to(&["palette".to_string()]);
+        assert!(kept.is_empty() && kept.keys.is_empty());
+        assert_eq!(
+            left,
+            [("dispatch".to_string(), "slate-dispatch".to_string())]
+        );
+        let (kept, left) = renamed.keeping_renames_to(&["slate-dispatch".to_string()]);
+        assert_eq!(kept, renamed);
+        assert!(left.is_empty());
+        let (kept, _) = plan.keeping_renames_to(&[]);
+        assert_eq!(
+            kept.servers,
+            vec![retired("aside", None)],
+            "a server that is gone stays"
+        );
+    }
+
+    #[test]
+    fn a_binary_retired_under_two_names_is_planned_once_and_waits_for_both() {
+        let dir = tempfile::tempdir().unwrap();
+        let env = Env::for_home(dir.path());
+        let binary = dir.path().join(exe_name(&env.platform(), "dispatch"));
+        fs::write(&binary, "dispatch").unwrap();
+        let mut prior = Manifest::new(crate::mcp::MCP_KIT);
+        prior.record_binary(&binary);
+        for server in ["dispatch", "slate-dispatch"] {
+            prior.record_registration(Registration {
+                kind: "mcp".into(),
+                harness: "claude".into(),
+                server: server.into(),
+                path: None,
+            });
+        }
+        let home = env.default_home(Harness::Claude);
+        let layout = Layout::new(Harness::Claude, &home);
+        // A release that no longer ships dispatch at all.
+        let keep = vec!["palette".to_string()];
+        let ctx = Context::for_mcp(Harness::Claude, &home, &layout, Some(prior), &keep, &[]);
+        let planned = plan(&env, &ctx);
+        let names: Vec<&str> = planned.servers.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["dispatch", "slate-dispatch"]);
+        assert_eq!(
+            planned.servers[0].binary,
+            Some(BinaryPlan::Remove(binary.clone()))
+        );
+        assert_eq!(planned.servers[1].binary, None);
+        assert!(planned.servers.iter().all(|s| s.renamed_to.is_none()));
+
+        // While one name is still registered, the binary stays.
+        let mut manifest = Manifest::new("k");
+        manifest.record_binary(&binary);
+        let mut report = Report::default();
+        let mut ui = Ui::captured(crate::ui::new_sink());
+        apply_binaries(
+            &mut ui,
+            &ctx,
+            &planned,
+            &["dispatch".to_string()],
+            &[],
+            &mut manifest,
+            &mut report,
+        );
+        assert!(binary.exists());
+        assert!(manifest.lists_binary(&binary));
+        apply_binaries(
+            &mut ui,
+            &ctx,
+            &planned,
+            &["dispatch".to_string(), "slate-dispatch".to_string()],
+            &[],
+            &mut manifest,
+            &mut report,
+        );
+        assert!(!binary.exists());
     }
 
     /// A home with a Claude `mcp` manifest that recorded `aside` and its
@@ -860,12 +1095,14 @@ mod tests {
         let servers = vec![
             RetiredServer {
                 name: "held".into(),
+                renamed_to: None,
                 registered: true,
                 in_plugin: false,
                 binary: Some(BinaryPlan::Remove(present.clone())),
             },
             RetiredServer {
                 name: "gone".into(),
+                renamed_to: None,
                 registered: true,
                 in_plugin: false,
                 binary: Some(BinaryPlan::Remove(absent.clone())),

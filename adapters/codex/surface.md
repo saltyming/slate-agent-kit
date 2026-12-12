@@ -60,8 +60,9 @@ clarification heuristic in `{{PRIMARY_MANUAL_FILE}}`).
 
 ## Slate MCP In Codex
 
-- `dispatch` and `palette` are registered as Codex MCP servers in
-  `$CODEX_HOME/config.toml` by the kit installer.
+- `dispatch` and `palette` are registered as the Codex MCP servers
+  `slate-dispatch` and `palette` in `$CODEX_HOME/config.toml` by the kit
+  installer.
 - If `dispatch_submit` or a palette tool reports `no_project_root`, Codex started
   the server outside your project. Tell the user to run the kit installer's
   configure step (`make configure` in the kit, or `install.sh configure`) and

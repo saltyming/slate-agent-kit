@@ -10,8 +10,8 @@
 //! [`cli_scope`] and [`CliScope`].
 
 use super::{
-    Ctx, DISPATCH_PREAPPROVED_TOOLS, EditOutcome, Outcome, SubagentPrefs, arg_quote, env_prefix,
-    run_cli, server_binary, server_env, stderr_text,
+    Ctx, DISPATCH_PREAPPROVED_TOOLS, DISPATCH_REGISTERED_NAME, EditOutcome, Outcome, SubagentPrefs,
+    arg_quote, env_prefix, registered_name, run_cli, server_binary, server_env, stderr_text,
 };
 use crate::config::{ConfigDoc, Desired, JsonDoc, apply_desired, list_add};
 use crate::env::{Env, Harness};
@@ -90,7 +90,7 @@ fn manual_commands(program: &str, ctx: &Ctx, env: &Env, with_config_dir: bool) -
         .iter()
         .map(|s| {
             let bin = server_binary(env, &ctx.bin_dir, s);
-            let args = add_args(s, &bin, &server_env(ctx, s));
+            let args = add_args(registered_name(s), &bin, &server_env(ctx, s));
             let platform = env.platform();
             let quoted: Vec<String> = args.iter().map(|a| arg_quote(&platform, a)).collect();
             format!("{prefix}{program} {}", quoted.join(" "))
@@ -123,10 +123,11 @@ pub fn register(env: &Env, ui: &mut Ui, ctx: &Ctx) -> Result<Outcome> {
     let remove_env = scope_env(scope);
     for server in &ctx.servers {
         let bin = server_binary(env, &ctx.bin_dir, server);
-        ui.detail(&format!("claude mcp add {server}"));
+        let name = registered_name(server);
+        ui.detail(&format!("claude mcp add {name}"));
         // A missing registration makes `remove` fail; that is expected.
-        run_cli(env, &program, &remove_args(server), &[], &remove_env)?;
-        let args = add_args(server, &bin, &server_env(ctx, server));
+        run_cli(env, &program, &remove_args(name), &[], &remove_env)?;
+        let args = add_args(name, &bin, &server_env(ctx, server));
         let res = run_cli(env, &program, &args, &[], &remove_env)?;
         if !res.status.success() {
             let state = if out.servers_done.is_empty() {
@@ -136,11 +137,11 @@ pub fn register(env: &Env, ui: &mut Ui, ctx: &Ctx) -> Result<Outcome> {
             };
             let fix = manual_commands(&program, ctx, env, false)
                 .into_iter()
-                .find(|c| c.contains(&format!(" add {server} ")))
+                .find(|c| c.contains(&format!(" add {name} ")))
                 .unwrap_or_default();
             out.failure = Some(
                 Error::command(format!(
-                    "`claude mcp add {server}` failed: {}",
+                    "`claude mcp add {name}` failed: {}",
                     stderr_text(&res)
                 ))
                 .with_state(format!("registered before the failure: {state}"))
@@ -148,18 +149,18 @@ pub fn register(env: &Env, ui: &mut Ui, ctx: &Ctx) -> Result<Outcome> {
             );
             break;
         }
-        out.servers_done.push(server.clone());
+        out.servers_done.push(name.to_string());
         out.registered.push(Registration {
             kind: "mcp".into(),
             harness: "claude".into(),
-            server: server.clone(),
+            server: name.to_string(),
             path: None,
         });
     }
     Ok(out)
 }
 
-/// Removes the registrations of `servers`. Returns commands to run by hand when the CLI cannot act.
+/// Removes the registrations of `servers`, by their registered names. Returns commands to run by hand when the CLI cannot act.
 pub fn unregister(env: &Env, ui: &mut Ui, home: &Path, servers: &[String]) -> Result<Outcome> {
     let mut out = Outcome::default();
     let Some(program) = env.cli_program(Harness::Claude) else {
@@ -213,11 +214,12 @@ pub fn palette_permission_entries(tools: &[String]) -> Vec<String> {
     tools.iter().map(|t| format!("mcp__palette__{t}")).collect()
 }
 
-/// `permissions.allow` entries for dispatch's consultation and read tools.
+/// `permissions.allow` entries for dispatch's consultation and read tools,
+/// under its registered name.
 pub fn dispatch_permission_entries() -> Vec<String> {
     DISPATCH_PREAPPROVED_TOOLS
         .iter()
-        .map(|t| format!("mcp__dispatch__{t}"))
+        .map(|t| format!("mcp__{DISPATCH_REGISTERED_NAME}__{t}"))
         .collect()
 }
 
@@ -380,7 +382,7 @@ mod tests {
         assert!(ps.manual[0].starts_with("$env:CLAUDE_CONFIG_DIR='/elsewhere'; "));
         assert!(
             out.manual[0].contains(
-                "mcp add dispatch -s user --transport stdio -e SLATE_AGENT_STATE_HOME=/elsewhere -e SLATE_HARNESS=claude -- "
+                "mcp add slate-dispatch -s user --transport stdio -e SLATE_AGENT_STATE_HOME=/elsewhere -e SLATE_HARNESS=claude -- "
             ),
             "{:?}",
             out.manual
@@ -429,16 +431,16 @@ mod tests {
         assert_eq!(
             want[..5],
             [
-                "mcp__dispatch__dispatch_consult",
-                "mcp__dispatch__dispatch_status",
-                "mcp__dispatch__dispatch_list",
-                "mcp__dispatch__dispatch_logs",
-                "mcp__dispatch__dispatch_backends"
+                "mcp__slate-dispatch__dispatch_consult",
+                "mcp__slate-dispatch__dispatch_status",
+                "mcp__slate-dispatch__dispatch_list",
+                "mcp__slate-dispatch__dispatch_logs",
+                "mcp__slate-dispatch__dispatch_backends"
             ]
         );
         let text = doc.render_original();
         assert!(text.contains("\"mcp__palette__palette_status\""));
-        assert!(text.contains("\"mcp__dispatch__dispatch_consult\""));
+        assert!(text.contains("\"mcp__slate-dispatch__dispatch_consult\""));
         assert!(
             !text.contains("dispatch_submit"),
             "submitting keeps its prompt"
