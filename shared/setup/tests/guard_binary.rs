@@ -51,7 +51,9 @@ fn warning_lines(out: &str) -> usize {
 /// Points the installer at a checkout whose stand-in cargo writes the built binaries.
 fn use_fake_checkout(sb: &mut Sandbox) -> std::path::PathBuf {
     let slate = sb.dir.path().join("slate-checkout");
-    fs::create_dir_all(&slate).unwrap();
+    // A checkout with the palette submodule in place (RFC-0025).
+    fs::create_dir_all(slate.join("shared/palette")).unwrap();
+    fs::write(slate.join("shared/palette/Cargo.toml"), "[workspace]\n").unwrap();
     sb.env.set_var("CARGO_BIN", fake_cli().to_string_lossy());
     sb.env
         .set_var("CARGO_TARGET_DIR", slate.join("target").to_string_lossy());
@@ -205,7 +207,8 @@ fn a_build_install_places_the_guard_from_the_checkout() {
             assert!(!call.iter().any(|a| a == test_support), "{call:?}");
         }
     }
-    assert_eq!(builds.len(), if cfg!(windows) { 1 } else { 2 });
+    // dispatch, palette through its own manifest, and the guard on Linux and macOS.
+    assert_eq!(builds.len(), if cfg!(windows) { 2 } else { 3 });
     let names: Vec<String> = sb.added_servers().into_iter().map(|(n, _)| n).collect();
     assert_eq!(names, ["dispatch", "palette"], "not registered");
 

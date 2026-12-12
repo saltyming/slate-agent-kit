@@ -32,8 +32,14 @@ Sources
   vendor's own models from the ``models-table`` insert.
 
 ``shared/workflows/palette/``
-  The palette rule, the palette skills, and the document templates, which are
-  also the schema the palette server checks against.
+  The palette rule and the palette skills.
+
+``shared/palette/``
+  The palette repository (github.com/saltyming/palette) as a submodule: the
+  palette library and server, which slate builds as the binary ``palette``
+  through its own ``Cargo.toml``, the document templates, which are also the
+  schema the server checks against, and the server's contract. Its pin moves
+  with the slate change that needs a newer palette.
 
 ``shared/workflows/memory/``
   The memory-triage skill.
@@ -62,8 +68,8 @@ Sources
 ``shared/mcp-servers/``
   The Rust MCP servers: dispatch (consultation on codex and claude; external
   execution on codex, claude, opencode and agy; every run asynchronous with a
-  ``wait`` subcommand) and palette (document reads, checks and writes).
-  dispatch runs codex, claude and agy through agent-exec with parameters that
+  ``wait`` subcommand). dispatch runs codex, claude and agy through agent-exec
+  with parameters that
   differ by kind and backend; its opencode runner is its own and reports
   through agent-exec's event types.
 
@@ -83,7 +89,8 @@ Render
 
 ``tooling/render-kit.sh <harness>`` expands each insert marker from the
 harness's inserts, substitutes the tokens, and writes the kit's ``dist/``: the
-manual, the rule files in load order, the skills with the palette templates,
+manual, the rule files in load order, the skills with the palette templates
+from ``shared/palette/templates/``,
 the prefs templates, and the ``kit.toml`` descriptor. For the Antigravity kit
 it also prepends to every rule and prefs file the YAML frontmatter block
 Antigravity's rules folder requires (``trigger: always_on``, a quoted
@@ -152,8 +159,9 @@ Interfaces and dependencies
 ---------------------------
 
 - The installer's contract is ``spec/installer.rst`` and ``spec/prefs.rst``; the
-  dispatch server's is ``spec/dispatch-server.rst``; the palette server's is
-  ``spec/palette-server.rst``; the backend execution layer's is
+  dispatch server's is ``spec/dispatch-server.rst``; the palette server's is the
+  palette repository's ``docs/spec/palette-server.rst`` at the pinned revision,
+  to which ``spec/palette-server.rst`` points; the backend execution layer's is
   ``spec/agent-exec.rst``; what each harness supports is
   `spec/support-matrix.rst <../spec/support-matrix.rst>`_.
 - The Rust crates use ``rmcp`` for MCP over stdio and cross-build for every

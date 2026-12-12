@@ -70,11 +70,14 @@ Commands and options (see each kit's README for the full list):
 - `shared/rules/implementing` — the implementing rules: execution, delegation,
   model choice, git, and under `mcp/` when to consult (`aside`) and when to
   dispatch.
-- `shared/workflows/palette` — the palette document system: rule, skills and
-  templates; `shared/workflows/memory` — the memory-triage skill.
+- `shared/workflows/palette` — the palette rule and skills;
+  `shared/workflows/memory` — the memory-triage skill.
+- `shared/palette` — the palette repository as a submodule: the palette server,
+  the document templates and their contract, built through its own
+  `Cargo.toml`.
 - `shared/prefs` — aside, dispatch, subagent, git and comment preference
   templates.
-- `shared/mcp-servers/{aside,dispatch,harness-log,palette}` and `shared/setup` —
+- `shared/mcp-servers/{aside,dispatch,harness-log}` and `shared/setup` —
   the Rust MCP servers and the `slate-setup` installer, shared by every harness.
 - `adapters/{claude,codex,kimi}` — per-harness render mappings (tokens, insert
   fragments, surface rules).
@@ -104,8 +107,8 @@ explicitly asks.
 
 ## Releases
 
-Tagging `v*` publishes prebuilt `aside`, `dispatch`, `palette` and `slate-setup`
-binaries for 8 targets (macOS, Linux-gnu, Linux-musl, Windows × aarch64/x86_64)
+Tagging `v*` publishes prebuilt `aside`, `dispatch`, `palette` (built from the
+pinned `shared/palette`) and `slate-setup` binaries for 8 targets (macOS, Linux-gnu, Linux-musl, Windows × aarch64/x86_64)
 plus a `checksums.txt`, via GitHub Actions. A kit's entry point downloads
 `slate-setup` for its platform from the release named in `tooling/slate-version`
 and verifies it against `checksums.txt`; `slate-setup` does the same for the

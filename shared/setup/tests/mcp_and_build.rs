@@ -182,7 +182,8 @@ fn build_mode_runs_cargo_in_the_checkout_and_installs_what_it_built() {
     let mut sb = Sandbox::new(Harness::Codex);
     let platform = sb.env.platform();
     let slate = sb.dir.path().join("slate-checkout");
-    fs::create_dir_all(&slate).unwrap();
+    fs::create_dir_all(slate.join("shared/palette")).unwrap();
+    fs::write(slate.join("shared/palette/Cargo.toml"), "[workspace]\n").unwrap();
     // The stand-in cargo writes target/release/<package> relative to the working directory.
     sb.env.set_var("CARGO_BIN", fake_cli().to_string_lossy());
     sb.env
@@ -202,26 +203,42 @@ fn build_mode_runs_cargo_in_the_checkout_and_installs_what_it_built() {
         .into_iter()
         .filter(|c| c[0] == "build")
         .collect();
-    let servers = ["build", "--release", "-p", "dispatch", "-p", "palette"];
-    if cfg!(windows) {
-        assert_eq!(builds, [servers]);
-    } else {
-        assert_eq!(
-            builds,
+    let target = slate.join("target").to_string_lossy().into_owned();
+    let mut want: Vec<Vec<String>> = vec![
+        ["build", "--release", "-p", "dispatch"]
+            .map(String::from)
+            .to_vec(),
+        // palette is its own workspace in the submodule (RFC-0025).
+        [
+            "build",
+            "--release",
+            "--manifest-path",
+            "shared/palette/Cargo.toml",
+            "--target-dir",
+            &target,
+            "-p",
+            "palette-server",
+            "--bin",
+            "palette",
+        ]
+        .map(String::from)
+        .to_vec(),
+    ];
+    if !cfg!(windows) {
+        want.push(
             [
-                servers.to_vec(),
-                [
-                    "build",
-                    "--release",
-                    "-p",
-                    "agent-exec",
-                    "--bin",
-                    "agent-guard"
-                ]
-                .to_vec()
+                "build",
+                "--release",
+                "-p",
+                "agent-exec",
+                "--bin",
+                "agent-guard",
             ]
+            .map(String::from)
+            .to_vec(),
         );
     }
+    assert_eq!(builds, want);
     for name in ["dispatch", "palette"] {
         assert!(
             sb.bin_dir.join(exe_name(&platform, name)).is_file(),
@@ -235,6 +252,31 @@ fn build_mode_runs_cargo_in_the_checkout_and_installs_what_it_built() {
         !cfg!(windows)
     );
     assert!(!sb.env.platform().is_empty());
+}
+
+#[test]
+fn build_mode_without_the_palette_submodule_fails_before_building() {
+    let mut sb = Sandbox::new(Harness::Codex);
+    let slate = sb.dir.path().join("slate-checkout");
+    fs::create_dir_all(&slate).unwrap();
+    sb.env.set_var("CARGO_BIN", fake_cli().to_string_lossy());
+    let out = sb.run(
+        "install",
+        &[
+            "--binaries",
+            "build",
+            "--slate-dir",
+            slate.to_str().unwrap(),
+        ],
+    );
+    assert_ne!(out.code, 0, "{}", out.out);
+    assert!(
+        out.out
+            .contains("git submodule update --init shared/palette"),
+        "{}",
+        out.out
+    );
+    assert!(sb.cli_calls().iter().all(|c| c[0] != "build"));
 }
 
 #[test]

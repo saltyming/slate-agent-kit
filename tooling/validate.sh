@@ -33,7 +33,7 @@ shared/rules/implementing/mcp/consult.md
 shared/rules/implementing/mcp/dispatch.md
 shared/workflows/palette/rules.md
 shared/workflows/palette/skills/palette-init/SKILL.md
-shared/workflows/palette/templates/house-style.rst
+shared/palette/templates/house-style.rst
 shared/workflows/memory/skills/memory-triage/SKILL.md
 shared/prefs/consult-prefs.md.tmpl
 shared/prefs/dispatch-prefs.md.tmpl
@@ -43,7 +43,7 @@ shared/prefs/comment-prefs.md.tmpl
 shared/mcp-servers/dispatch/Cargo.toml
 shared/crates/agent-exec/Cargo.toml
 shared/crates/harness-log/Cargo.toml
-shared/mcp-servers/palette/Cargo.toml
+shared/palette/Cargo.toml
 shared/setup/Cargo.toml
 tooling/render-kit.sh
 tooling/install-mcp.sh

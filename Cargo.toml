@@ -5,6 +5,8 @@ members = [
     "shared/crates/agent-exec",
     "shared/crates/harness-log",
     "shared/setup",
-    "shared/mcp-servers/palette",
 ]
+# palette is its own workspace, taken as the submodule shared/palette; its binary
+# is built through shared/palette/Cargo.toml (RFC-0025).
+exclude = ["shared/palette"]
 

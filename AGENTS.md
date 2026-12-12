@@ -4,12 +4,16 @@
 
 `slate-agent-kit` is the meta repository for the agent-kit family. Shared rule
 sources are the constitution, `shared/rules/constitution.md`, and the
-implementing rules under `shared/rules/implementing/`; the palette rule,
-skills and document templates live in `shared/workflows/palette/`, and the
-memory-triage skill in `shared/workflows/memory/`. The Rust crates are the MCP
-servers in `shared/mcp-servers/{dispatch,palette}`, the libraries they
-share in `shared/crates/{agent-exec,harness-log}` and the
-installer in `shared/setup`. Harness render mappings are under
+implementing rules under `shared/rules/implementing/`; the palette rule and
+skills live in `shared/workflows/palette/`, and the memory-triage skill in
+`shared/workflows/memory/`. The Rust crates are the MCP server in
+`shared/mcp-servers/dispatch`, the libraries it shares in
+`shared/crates/{agent-exec,harness-log}` and the installer in `shared/setup`.
+palette, its server, its document templates and its contract come from the
+submodule `shared/palette` (github.com/saltyming/palette), its own Cargo
+workspace: build its binary with `cargo build --release --manifest-path
+shared/palette/Cargo.toml --target-dir target -p palette-server`, and change
+palette in its own repository, then move the pin. Harness render mappings are under
 `adapters/{claude,codex,kimi,agy}/`, and `kits/*-agent-kit/` are git submodules
 whose `dist/`, entry points (`install.sh`, `install.ps1`, `Makefile`) and root
 `AGENTS.md` are rendered. Do not hand-edit rendered files in `kits/`; edit
@@ -41,7 +45,7 @@ production paths. Shell tooling is POSIX `sh` with `set -eu`. For rule text,
 define each article `§ N` exactly once in the constitution and cite the number elsewhere,
 and use the terms in `docs/glossary.rst`. Documents in `docs/` and `_palette/`
 follow the RST house style in
-`shared/workflows/palette/templates/house-style.rst`.
+`shared/palette/templates/house-style.rst`.
 
 ## Testing Guidelines
 

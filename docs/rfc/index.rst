@@ -27,8 +27,8 @@ Records
 `RFC-0004 <rfc-0004-palette-server.rst>`_ palette MCP server
   Status: Accepted. Implementation: complete.
   Depends: RFC-0003.
-  Linked from: RFC-0007 (Depends), RFC-0007 (link), RFC-0009 (Depends), RFC-0009 (link), RFC-0012 (Depends), RFC-0012 (link), RFC-0013 (Depends), RFC-0013 (link), RFC-0019 (Depends), RFC-0019 (Supersedes), RFC-0019 (link), RFC-0021 (Depends), RFC-0021 (Supersedes), RFC-0021 (link).
-  Superseded by: RFC-0019 (in part: the edit kinds and the design-and-spec limit of changesets and staging), RFC-0021 (in part: regeneration only from the command line, and Implementation written only by promotion).
+  Linked from: RFC-0007 (Depends), RFC-0007 (link), RFC-0009 (Depends), RFC-0009 (link), RFC-0012 (Depends), RFC-0012 (link), RFC-0013 (Depends), RFC-0013 (link), RFC-0019 (Depends), RFC-0019 (Supersedes), RFC-0019 (link), RFC-0021 (Depends), RFC-0021 (Supersedes), RFC-0021 (link), RFC-0025 (Supersedes).
+  Superseded by: RFC-0019 (in part: the edit kinds and the design-and-spec limit of changesets and staging), RFC-0021 (in part: regeneration only from the command line, and Implementation written only by promotion), RFC-0025 (in part: the server's source in shared/mcp-servers/palette and its templates in shared/workflows/palette/templates).
 
 `RFC-0005 <rfc-0005-memory-discipline.rst>`_ Memory discipline
   Status: Accepted. Implementation: complete.
@@ -148,4 +148,16 @@ Records
   Status: Accepted. Implementation: complete.
   Depends: RFC-0023, RFC-0022, RFC-0021, RFC-0019.
   Linked from: ADR-0002 (Depends).
+  Superseded by: none.
+
+`RFC-0025 <rfc-0025-palette-from-its-own-repository.rst>`_ slate builds palette from its own repository
+  Status: Accepted. Implementation: complete.
+  Depends: none.
+  Linked from: RFC-0026 (Depends).
+  Superseded by: none.
+
+`RFC-0026 <rfc-0026-palette-skills-keep-staging-whole.rst>`_ The palette rule and skills keep staging the whole contract
+  Status: Accepted. Implementation: complete.
+  Depends: RFC-0025.
+  Linked from: none.
   Superseded by: none.

@@ -10,3 +10,6 @@
 [submodule "kits/agy-agent-kit"]
 	path = kits/agy-agent-kit
 	url = https://github.com/saltyming/agy-agent-kit.git
+[submodule "shared/palette"]
+	path = shared/palette
+	url = https://github.com/saltyming/palette.git

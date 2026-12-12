@@ -18,7 +18,8 @@ RFC-0019: Changesets edit any document under the document root, and Replace body
 :Date: 2026-10-13
 :Revised: 2026-10-13 — a dropped staging placement refuses every write, a
   target's spelling must match the on-disk path, no document rule runs on a
-  non-family mirror
+  non-family mirror; 2026-12-12 — the template moved to
+  shared/palette/templates with the palette submodule
 :Depends: RFC-0004 (direct use of the server's changeset tools, lint rules and
   generated staging); RFC-0013 (the three forms of a Changes entry, which a
   changeset target now shares); RFC-0007 (the inference of families without a
@@ -28,11 +29,11 @@ RFC-0019: Changesets edit any document under the document root, and Replace body
   limit of changesets and staging)
 :Related: RFC-0003 (the changeset and staging families as first defined)
 :Changes: spec/palette-server.rst (Families and locations; Changesets and
-  staging; Lint rules; Write tools);
-  shared/workflows/palette/templates/changeset.rst (the Replace body: edit, the
-  target forms, and the note that Replace: replaces subsections);
-  shared/workflows/palette/skills/palette-record/SKILL.md (the changeset targets
-  and the two Replace kinds)
+  staging; Lint rules; Write tools); shared/palette/templates/changeset.rst
+  (the Replace body: edit, the target forms, and the note that Replace:
+  replaces subsections);
+  shared/workflows/palette/skills/palette-record/SKILL.md (the changeset
+  targets and the two Replace kinds)
 :Description: A changeset may edit every .rst document under the project's
   document root, not only design and spec documents, and a new Replace body:
   edit changes a section's body while leaving its subsections in place.

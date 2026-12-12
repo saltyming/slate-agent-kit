@@ -208,9 +208,15 @@ Binaries
   the slate release ``v<slate_version>``; when that release does not exist it
   uses the latest release and says so. Every archive is checked against the
   release's ``checksums.txt``; a mismatch aborts; a missing checksum file warns.
-- ``build`` runs ``cargo build --release -p dispatch -p palette`` in
-  ``--slate-dir``, and on Linux and macOS then ``cargo build --release -p
-  agent-exec --bin agent-guard``.
+- ``build`` runs ``cargo build --release -p dispatch`` in ``--slate-dir``,
+  then ``cargo build --release --manifest-path shared/palette/Cargo.toml
+  --target-dir <target> -p palette-server --bin palette`` for the palette
+  submodule, whose own workspace builds the server, with ``<target>`` the
+  folder the binaries are read from (``CARGO_TARGET_DIR``, else
+  ``<slate-dir>/target``), and on Linux and macOS then ``cargo build --release
+  -p agent-exec --bin agent-guard``. A ``--slate-dir`` without
+  ``shared/palette/Cargo.toml`` fails before building, saying to run ``git
+  submodule update --init shared/palette``.
 - ``agent-guard`` is the executable dispatch starts its backends through on
   Linux and macOS. It is installed, replaced and recorded like a server binary
   and is never registered with a harness. ``prebuilt`` downloads
@@ -512,7 +518,9 @@ installation sharing the binary, with ``--dry-run``, repeated, with a refusing
 CLI and with a failed binary removal, and the installed binaries recorded; the
 agy approvals follow the stand-in palette's tool list, an added tool included,
 with the probe failure note, the user's entries kept and no duplicate on
-reinstall. The tests pass on Linux, macOS and Windows.
+reinstall. The source build is covered for its command lines, the palette
+submodule built through its own manifest included, and for its refusal of a
+checkout without the submodule. The tests pass on Linux, macOS and Windows.
 
 References
 ----------

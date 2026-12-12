@@ -211,7 +211,7 @@ for skill in palette-init palette-resume palette-state palette-record palette-sp
   render "$ROOT/shared/workflows/palette/skills/$skill/SKILL.md" "$dist/skills/$skill/SKILL.md"
   skills="$skills \"$skill\","
 done
-for t in "$ROOT"/shared/workflows/palette/templates/*.rst; do
+for t in "$ROOT"/shared/palette/templates/*.rst; do
   render "$t" "$dist/skills/palette-init/templates/$(basename "$t")"
 done
 render "$ROOT/shared/workflows/memory/skills/memory-triage/SKILL.md" "$dist/skills/memory-triage/SKILL.md"

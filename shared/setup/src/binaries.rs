@@ -502,6 +502,13 @@ fn cargo_release(env: &Env, slate_dir: &Path, args: &[&str], ui: &mut Ui) -> Res
     Ok(())
 }
 
+/// The palette repository's manifest inside a slate checkout: palette is its own
+/// workspace, taken as the submodule `shared/palette` (RFC-0025).
+pub const PALETTE_MANIFEST: &str = "shared/palette/Cargo.toml";
+/// The package and binary that build the palette server.
+const PALETTE_PACKAGE: &str = "palette-server";
+const PALETTE_BINARY: &str = "palette";
+
 fn run_build(
     env: &Env,
     req: &Request,
@@ -509,11 +516,46 @@ fn run_build(
     ui: &mut Ui,
 ) -> Result<Vec<(String, Vec<u8>)>> {
     let platform = env.platform();
+    let target = env
+        .get("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| slate_dir.join("target"));
+    let palette = req.names.iter().any(|n| n == PALETTE_BINARY);
+    if palette && !slate_dir.join(PALETTE_MANIFEST).is_file() {
+        return Err(Error::usage(format!(
+            "{} has no {PALETTE_MANIFEST}: the palette submodule is not checked out",
+            slate_dir.display()
+        ))
+        .with_state("nothing was built or replaced")
+        .with_fix("run `git submodule update --init shared/palette` in the slate checkout, or use `--binaries prebuilt`"));
+    }
     let mut servers: Vec<&str> = Vec::new();
-    for n in &req.names {
+    for n in req.names.iter().filter(|n| *n != PALETTE_BINARY) {
         servers.extend(["-p", n]);
     }
-    cargo_release(env, slate_dir, &servers, ui)?;
+    if !servers.is_empty() {
+        cargo_release(env, slate_dir, &servers, ui)?;
+    }
+    if palette {
+        // palette builds through its own manifest into the target folder the binaries
+        // are read from; `--bin` builds the server's binary alone.
+        let target_arg = target.to_string_lossy().into_owned();
+        cargo_release(
+            env,
+            slate_dir,
+            &[
+                "--manifest-path",
+                PALETTE_MANIFEST,
+                "--target-dir",
+                &target_arg,
+                "-p",
+                PALETTE_PACKAGE,
+                "--bin",
+                PALETTE_BINARY,
+            ],
+            ui,
+        )?;
+    }
     if req.guard && uses_guard(&platform) {
         // `--bin` narrows every selected package to that target, so the guard is its own
         // invocation; the crate's test-support binaries are never built.
@@ -524,10 +566,6 @@ fn run_build(
             ui,
         )?;
     }
-    let target = env
-        .get("CARGO_TARGET_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| slate_dir.join("target"));
     let mut out = Vec::new();
     for n in req.installed_names(&platform) {
         let built = target.join("release").join(exe_name(&platform, &n));

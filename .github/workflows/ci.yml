@@ -28,7 +28,8 @@ jobs:
               - 'shared/mcp-servers/**'
               - 'shared/crates/**'
               - 'shared/setup/**'
-              - 'shared/workflows/palette/templates/**'
+              # The palette submodule's pin (RFC-0025).
+              - 'shared/palette'
               - '.github/workflows/ci.yml'
             shell:
               - 'tooling/**'
@@ -45,6 +46,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -54,6 +57,11 @@ jobs:
 
       - name: cargo build
         run: cargo build --release --workspace
+
+      # palette is its own workspace in the submodule shared/palette; its tests run
+      # in its repository's CI, and slate builds the pinned binary (RFC-0025).
+      - name: Build palette
+        run: cargo build --release --manifest-path shared/palette/Cargo.toml --target-dir target -p palette-server
 
       - name: cargo test
         run: cargo test --release --workspace
@@ -80,7 +88,7 @@ jobs:
 
       # validate.sh runs `palette check` on this repository when the binary exists.
       - name: Build palette
-        run: cargo build --release -p palette
+        run: cargo build --release --manifest-path shared/palette/Cargo.toml --target-dir target -p palette-server
 
       - name: Run validate.sh
         run: sh tooling/validate.sh

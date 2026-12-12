@@ -46,6 +46,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -57,11 +59,18 @@ jobs:
 
       - name: Build (Linux via zigbuild)
         if: runner.os == 'Linux'
-        run: cargo zigbuild --release --target ${{ matrix.target }} -p dispatch -p palette -p slate-setup
+        run: |
+          cargo zigbuild --release --target ${{ matrix.target }} -p dispatch -p slate-setup
+          cargo zigbuild --release --target ${{ matrix.target }} --manifest-path shared/palette/Cargo.toml --target-dir target -p palette-server
 
       - name: Build (macOS / Windows)
         if: runner.os != 'Linux'
-        run: cargo build --release --target ${{ matrix.target }} -p dispatch -p palette -p slate-setup
+        run: cargo build --release --target ${{ matrix.target }} -p dispatch -p slate-setup
+
+      # palette is its own workspace in the submodule shared/palette (RFC-0025).
+      - name: Build palette (macOS / Windows)
+        if: runner.os != 'Linux'
+        run: cargo build --release --target ${{ matrix.target }} --manifest-path shared/palette/Cargo.toml --target-dir target -p palette-server
 
       # agent-guard is the parent-death guard the servers start beside themselves on
       # Linux and macOS; Windows uses a Job Object in-process and ships none. `--bin`

@@ -15,8 +15,9 @@ RFC-0020: An Acceptance setting decides whether Accepted must carry the time
   Fable 5.1 (spec) (2026-10-13)
 :Accepted: Hamin Sung (2026-10-13T13:02Z)
 :Date: 2026-10-13
-:Revised: 2026-10-13 — an Acceptance field outside the Records section is a P002
-  error
+:Revised: 2026-10-13 — an Acceptance field outside the Records section is a
+  P002 error; 2026-12-12 — the template moved to shared/palette/templates with
+  the palette submodule
 :Depends: RFC-0010 (the contributing document's Records section as the home of a
   per-project record setting that is checked with and without a layout);
   RFC-0009 (direct use of the Accepted forms and of P016, whose severity this
@@ -26,8 +27,8 @@ RFC-0020: An Acceptance setting decides whether Accepted must carry the time
   P016 warning in every project)
 :Related: none
 :Changes: spec/palette-server.rst (Records and relations; Lint rules);
-  shared/workflows/palette/templates/contributing.rst (the optional Acceptance
-  field of the Records section); contributing.rst (Records)
+  shared/palette/templates/contributing.rst (the optional Acceptance field of
+  the Records section); contributing.rst (Records)
 :Description: The contributing document's Records section may carry :Acceptance:
   who-and-time | who, which turns an Accepted value without the time into an
   error or into nothing; without the field P016 keeps warning.
@@ -70,10 +71,10 @@ Evidence
   ``Records`` section (``:Amends: none | until <YYYY-MM-DD>``), read by
   ``records::amends_cutoff`` from the snapshot's contributing document with and
   without a layout.
-- ``shared/workflows/palette/templates/contributing.rst``: the ``Records``
-  section holds the one field ``Amends``; the schema derivation treats every
-  template field as required (``Templates as schema``), with ``Amends`` on
-  records the one optional field.
+- ``shared/palette/templates/contributing.rst``: the ``Records`` section holds
+  the one field ``Amends``; the schema derivation treats every template field
+  as required (``Templates as schema``), with ``Amends`` on records the one
+  optional field.
 - D-5 in the project state, 2026-10-13.
 
 Goals and non-goals
