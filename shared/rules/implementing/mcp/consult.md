@@ -1,12 +1,6 @@
 <!-- slate-agent-kit:common -->
 # Consultation
 
-`dispatch_consult` asks another model family for a read-only opinion through the `dispatch` MCP server; how to call it is in the server's own instructions, and how to wait for it is in the dispatch rule.
-
-- Worth its cost when another family's view can change an open decision: an architecture or public-contract choice, a change to concurrency or invariants, security-sensitive code, a diagnosis the evidence does not settle. Not when the decision is made, the question is routine, or the user is reviewing with you and waiting for your own answer. The agent puts no decision to the user that a consultation was submitted to inform until its reply is read, or its failure or cancellation reported. Level: `{{HARNESS_RULES_DIR}}/{{CONSULT_PREFS_FILE}}` ({{PREFS_LOADING}}); at `auto`, say in one line which backend and why (§ 8).
-- A consultation and a harness-native advisor are independent and may see different transcripts (the consultation's is redacted of tool calls); never run both at once, one after the other is fine.
-- Backend, `model`, `reasoning_effort`, `model_fallback`: the user's current-turn choice, then the prefs, then omit. Pass the fallback chain split and trimmed; the server retries transient failures itself. Unknown CLIs: `dispatch_backends` first.
-- A consultation runs in the background like an execution: submit, wait as the dispatch rule says, read the reply from `dispatch_status`, stop it only with `dispatch_cancel`. A backend that dispatch started may consult and may not submit.
-- Report in two to four sentences: the conclusion and any concrete disagreement with your own view. A citation in the reply (a file, a log, a figure) is checked against the primary source before it is relied on; a backend has fabricated evidence before.
+Use dispatch_consult for read-only advice that can change an open decision. Use consultation prefs for level and backend options, including the split fallback list. Follow dispatch wait, status and cancellation procedures. Never overlap a native advisor. The consultation transcript omits tool calls. Before putting the decision to the user, read the reply or report failure or cancellation. Verify citations against originals. Summarize conclusions and disagreement in two to four sentences.
 
 {{@INSERT consult-native-advisor}}

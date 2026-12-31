@@ -1,1 +1,1 @@
-The git prefs are the explicit user request that the system prompt's git defaults defer to. With signing set to `no-gpg-sign`, passing `--no-gpg-sign` does not violate the "never skip hooks or signing" default. With attribution set to `off`, add neither the `Co-Authored-By: Claude ...` commit trailer nor the "Generated with Claude Code" PR footer, and no other Anthropic attribution.
+Git prefs are explicit user choices. For no-gpg-sign pass --no-gpg-sign. Attribution off excludes Claude trailers, PR footers and other Anthropic credit.

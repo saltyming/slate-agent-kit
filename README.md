@@ -72,8 +72,8 @@ Commands and options (see each kit's README for the full list):
 
 ## What lives here
 
-- `shared/rules/constitution.md` — the constitution: the preamble and the
-  articles (direction, autonomy, state, delegation, verification, conduct).
+- `shared/rules/constitution.md` — five articles on authority, authorization,
+  fidelity, preservation and accountability.
 - `shared/rules/implementing` — the implementing rules: execution, delegation,
   model choice, git, and under `mcp/` when to consult another model family and
   when to dispatch, both through the `dispatch` server.
@@ -106,11 +106,12 @@ sh tooling/render-kit.sh claude   # and/or codex, kimi, agy
 sh tooling/validate.sh            # must print "validate: OK" before committing
 ```
 
-Common rules are not summaries — they preserve the operational detail of the
-kit rules and remove only harness-specific surfaces (a harness tool becomes a
-`{{TOKEN}}` or moves into a surface insert). All harnesses render the register
-rule: Korean answers use the polite informal register (`해요` / `예요`); the
-formal (`합니다`) or casual (banmal) endings are used only when the user asks.
+Each kit shares the same five articles. Keep procedures in the implementing
+rules and harness differences in adapter tokens, inserts and surface rules.
+The rendered manual has a 1,000-byte limit and the eight standing rules
+together have a 10,000-byte limit, including any frontmatter. The execution
+rule sets Korean replies to the polite informal register (`해요` / `예요`)
+unless the user asks otherwise.
 
 ## Releases
 

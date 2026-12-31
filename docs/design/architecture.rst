@@ -2,7 +2,7 @@ slate-agent-kit design
 ======================
 
 :Status: Maintained
-:Date: 2026-09-29
+:Date: 2026-12-31
 
 Purpose and scope
 -----------------
@@ -21,15 +21,15 @@ Sources
 ~~~~~~~
 
 ``shared/rules/constitution.md``
-  The constitution: the preamble and the articles, in six parts. It is the
-  manual a kit installs as its primary file.
+  The five articles shared by all kits. Each kit installs this manual as its
+  primary file.
 
 ``shared/rules/implementing/``
   The implementing rules: execution, delegation, model choice and git, which
   hold only what the articles do not imply, and under ``mcp/`` when to
-  consult and when to dispatch. The model-choice file, ``models.md``, carries
-  the choice rules common to the harnesses and takes its table of the harness
-  vendor's own models from the ``models-table`` insert.
+  consult and when to dispatch. The model-choice file, ``models.md``, combines
+  shared selection rules with the harness's model names and starting efforts
+  from the ``models-table`` insert.
 
 ``shared/workflows/palette/``
   The palette rule and the palette skills.
@@ -53,8 +53,8 @@ Sources
   ``models-table.md``, the models of that harness's vendor) and ``surface.md``,
   the harness's surface rule: how it loads the rules, the harness defaults the
   user's preferences settle, and how it reaches the servers. The constitution
-  carries no insert, so it renders to the same text in every kit apart from
-  file names. The four adapters are ``claude``, ``codex``, ``kimi`` and
+  carries no insert, so only the title and version can vary by kit.
+  The four adapters are ``claude``, ``codex``, ``kimi`` and
   ``agy`` (the Antigravity CLI).
 
 ``shared/crates/``

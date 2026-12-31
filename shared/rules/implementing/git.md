@@ -1,11 +1,10 @@
 <!-- slate-agent-kit:common -->
-# Git Workflow
+# Git and preservation
 
-Signing, model attribution, commit message format, PR body format and branch naming are the user's preferences in `{{HARNESS_RULES_DIR}}/{{GIT_PREFS_FILE}}` ({{PREFS_LOADING}}); the kit sets no default.
+Keep session work unless the user requests removal or the approved result replaces it. For undo (including 되돌려), identify this session's edits from tool calls and reverse only those with {{EDIT_SURFACE}}, never git. Clarify ambiguous scope. If the original is unclear, ask before inspecting the diff for undo. For a named ref ask which operation.
 
-- A value still `unset` when needed is asked for and written into the file; only the values needed now. A missing file: ask for this action and say the file is not installed.
-- When the repository's convention (a palette project's contributing document, `CONTRIBUTING`, a PR template, recent `git log`) differs from a prefs value, ask which to follow here and record it under "Repository overrides". The current-turn instruction outranks the file.
-- Check `git branch -vv` for the base before opening a PR.
-- Destructive git (§ 13): `checkout --`, `restore`, `reset --hard`, `revert`, `clean -f*`, `stash drop`, `branch -D`, `push --force*`, `rebase`, `cherry-pick`. Inspect with `git status` and `git stash list`, plus `git log --oneline` or `git reflog` for history-affecting commands; the proposed line carries the flags the prefs require. "Go ahead" to the proposed line is authorization; "just run it" to an earlier ambiguous phrase is not. When the command would destroy more than the user seems to intend, say what else is affected and wait. A destructive command never undoes session edits (§ 11).
+Before commits or PRs follow git prefs. Ask for needed unset values and save them. If prefs are missing, report and ask for this action. Resolve conflicts with contributing docs, templates or history with the user and record repository overrides. Check `git branch -vv` for PR base.
+
+Destructive git requires the user to name the command and approve its exact line, flags, effects and losses. Inspect `git status`, `git stash list` and relevant log or reflog first. Disclose wider losses and wait. Run only that line. This covers `checkout --`, `restore`, `reset --hard`, `revert`, `clean -f*`, `stash drop`, `branch -D`, `push --force*`, `rebase` and `cherry-pick`.
 
 {{@INSERT git-overrides}}

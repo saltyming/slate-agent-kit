@@ -2,7 +2,7 @@ Glossary — slate-agent-kit
 ==========================
 
 :Status: Maintained
-:Date: 2026-10-11
+:Date: 2026-12-31
 
 The terms the kit's rules, skills, tools and palette documents use. Each term
 has one meaning. In a project's own documents, the project's glossary wins; a
@@ -30,18 +30,12 @@ prohibition
   destructive git operation. Prohibitions are a short fixed list.
 
 article
-  One numbered rule of the kit (``§ N``): a norm in numbered clauses and the
-  test that shows it was broken. Defined once in the manual, cited by number
-  everywhere else; numbers never move.
+  A principle defined once in the manual and cited by number (``§ N``).
 
 constitution
-  The manual a kit installs: the preamble and the articles. One text for every
-  harness; what differs by harness lives in that harness's surface rule.
-
-preamble
-  The constitution's opening statement of the intent the articles derive
-  from. It guides interpretation where the articles and implementing rules
-  leave a choice; it overrides no article and grants no authorization.
+  The five articles of the installed manual cover authority, authorization,
+  fidelity, preservation and accountability. Each harness uses the same
+  articles and puts its own conventions in its surface rule.
 
 implementing rules
   The rule files that say how the articles are applied: execution,

@@ -230,10 +230,17 @@ fi
 
 # ── 5. formal-language + stale-terminology ────────────────
 
-if ! grep -n "polite informal register" "$ROOT/shared/rules/constitution.md" >/dev/null; then
-  echo "register rule missing from the constitution" >&2
+if ! grep -q "polite informal register" "$ROOT/shared/rules/implementing/execution.md"; then
+  echo "register rule missing from shared execution rule" >&2
   fail=1
 fi
+for kit in claude codex kimi agy; do
+  execution="$ROOT/kits/$kit-agent-kit/dist/rules/$kit-agent-kit--task-execution.md"
+  if ! grep -q "polite informal register" "$execution"; then
+    echo "$kit: register rule missing from execution" >&2
+    fail=1
+  fi
+done
 
 if grep -R -n "doctrine" "$ROOT" --exclude-dir=.git --exclude-dir=kits --exclude-dir=target | grep -v "/tooling/validate.sh:" >/dev/null; then
   echo "stale doctrine terminology found" >&2
@@ -275,83 +282,72 @@ if [ -n "$retired_policy" ]; then
   fail=1
 fi
 
-# ── 6. article id integrity ───────────────────────────────
-# Every referenced article (§ N, optionally with a letter suffix) must have
-# exactly one bold definition line, in the constitution.
+# ── 6. shared constitution and citations ──────────────────
 
-src_all=$(cat "$ROOT"/shared/rules/*.md "$ROOT"/shared/rules/implementing/*.md "$ROOT"/shared/rules/implementing/mcp/*.md "$ROOT/shared/workflows/palette/rules.md" \
-  "$ROOT"/shared/workflows/*/skills/*/SKILL.md "$ROOT"/adapters/*/inserts/*.md "$ROOT"/adapters/*/surface.md 2>/dev/null)
-refs=$(printf '%s' "$src_all" | grep -oE '§ [0-9]+[a-z]?' | sort -u | sed 's/§ //')
-for id in $refs; do
-  defs=$(printf '%s' "$src_all" | grep -cE "^\*\*§ $id( |\.)" || true)
-  if [ "$defs" -ne 1 ]; then
-    echo "id $id has $defs definition lines (want exactly 1)" >&2
+manual="$ROOT/shared/rules/constitution.md"
+# Only the kit title and version precede the five articles. Check the
+# structure here and compare each installed text with the expanded source.
+if ! awk '
+  NR == 1 { if ($0 != "<!-- slate-agent-kit:common -->") bad = 1; next }
+  NR == 2 { if ($0 != "# {{KIT_DISPLAY_NAME}} Operating Manual") bad = 1; next }
+  /^$/ { next }
+  $0 == "**Version**: {{KIT_VERSION}}" && !n { version++; next }
+  /^\*\*§ [1-5] [^*]+\.\*\*$/ {
+    if ((n && !body) || $2 != n + 1) bad = 1
+    n++
+    body = 0
+    next
+  }
+  !n || /^#|^\*\*|Test:|\([0-9]+\)|\{\{|§ / { bad = 1 }
+  { body = 1 }
+  END { exit (bad || version != 1 || n != 5 || !body) }
+' "$manual"; then
+  echo "expected five articles (§ 1 through § 5) without subdivisions or tests" >&2
+  fail=1
+fi
+
+# Skills and adapter inserts can cite articles but cannot define them.
+for f in "$ROOT"/shared/rules/implementing/*.md "$ROOT"/shared/rules/implementing/mcp/*.md \
+         "$ROOT/shared/workflows/palette/rules.md" "$ROOT"/shared/workflows/*/skills/*/SKILL.md \
+         "$ROOT"/adapters/*/inserts/*.md "$ROOT"/adapters/*/surface.md; do
+  if grep -nE '^\*\*§ |§ ([06-9]|[1-5][[:alnum:]])' "$f" >&2; then
+    echo "invalid article definition or reference in $f" >&2
     fail=1
   fi
 done
 
-# ── 8. size guards (simulated installer concat) ───────────
-
-concat_lines() {
-  kit="$1"; shift
-  total=0
-  for f in "$@"; do
-    [ -f "$ROOT/kits/$kit/$f" ] || continue
-    n=$(grep -c '' "$ROOT/kits/$kit/$f" || echo 0)
-    total=$((total + n))
+# ── 7. standing-corpus byte limits ────────────────────────
+# Include kit signatures and rule frontmatter. Prefs and custom rules belong
+# to the user and skills are loaded separately.
+for kit in claude codex kimi agy; do
+  dist="$ROOT/kits/$kit-agent-kit/dist"
+  primary=AGENTS.md
+  [ "$kit" = claude ] && primary=CLAUDE.md
+  if ! sed -f "$ROOT/adapters/$kit/tokens.sed" "$manual" | cmp -s - "$dist/$primary"; then
+    echo "$kit: manual differs from rendered constitution" >&2
+    fail=1
+  fi
+  manual_bytes=$(wc -c < "$dist/$primary")
+  rule_bytes=0
+  rule_count=0
+  for rule in "$dist"/rules/*.md; do
+    bytes=$(wc -c < "$rule")
+    rule_bytes=$((rule_bytes + bytes))
+    rule_count=$((rule_count + 1))
   done
-  echo "$total"
-}
-
-codex_concat=$(concat_lines codex-agent-kit dist/AGENTS.md $(cd "$ROOT/kits/codex-agent-kit" && ls dist/rules/*.md 2>/dev/null))
-kimi_concat=$(concat_lines kimi-agent-kit dist/AGENTS.md $(cd "$ROOT/kits/kimi-agent-kit" && ls dist/rules/*.md 2>/dev/null))
-
-echo "concat size: codex=${codex_concat} lines, kimi=${kimi_concat} lines"
-for pair in "codex:$codex_concat" "kimi:$kimi_concat"; do
-  kit=${pair%%:*}
-  n=${pair##*:}
-  if [ "$n" -gt 1400 ]; then
-    echo "WARNING: $kit concatenated AGENTS.md would be $n lines (>1400) — review for bloat" >&2
+  if [ "$rule_count" -ne 8 ]; then
+    echo "$kit: expected eight standing rules, got $rule_count" >&2
+    fail=1
+  fi
+  total=$((manual_bytes + rule_bytes))
+  printf '%s: manual %d B, rules %d B, total %d B\n' "$kit" "$manual_bytes" "$rule_bytes" "$total"
+  if [ "$manual_bytes" -gt 1000 ] || [ "$rule_bytes" -gt 10000 ]; then
+    echo "$kit exceeds 1,000 bytes for the manual or 10,000 for standing rules" >&2
+    fail=1
   fi
 done
 
-# ── 8b. standing-corpus byte budgets (hard) ───────────────
-# The rendered standing rules are injected into every session; per-rule
-# compliance degrades as the corpus grows, so growth past these ceilings is a
-# regression, not a style issue. Raising a ceiling is a deliberate release
-# decision, never a drive-by. Prefs templates are user-owned config and live in
-# dist/prefs/, outside the corpus.
-
-corpus_bytes() {
-  total=0
-  for f in "$@"; do
-    [ -f "$f" ] || continue
-    n=$(wc -c < "$f")
-    total=$((total + n))
-  done
-  echo "$total"
-}
-
-claude_bytes=$(corpus_bytes "$ROOT/kits/claude-agent-kit/dist/CLAUDE.md" "$ROOT"/kits/claude-agent-kit/dist/rules/*.md)
-codex_bytes=$(corpus_bytes "$ROOT/kits/codex-agent-kit/dist/AGENTS.md" "$ROOT"/kits/codex-agent-kit/dist/rules/*.md)
-kimi_bytes=$(corpus_bytes "$ROOT/kits/kimi-agent-kit/dist/AGENTS.md" "$ROOT"/kits/kimi-agent-kit/dist/rules/*.md)
-agy_bytes=$(corpus_bytes "$ROOT/kits/agy-agent-kit/dist/AGENTS.md" "$ROOT"/kits/agy-agent-kit/dist/rules/*.md)
-
-echo "standing corpus: claude=${claude_bytes}B codex=${codex_bytes}B kimi=${kimi_bytes}B agy=${agy_bytes}B"
-budget_check() {
-  kit="$1"; n="$2"; cap="$3"
-  if [ "$n" -gt "$cap" ]; then
-    echo "$kit standing corpus is ${n} bytes (budget ${cap}) — raising a ceiling is a release decision, recorded in an ADR" >&2
-    fail=1
-  fi
-}
-# Ceilings set by ADR-0004 for the 26.12 release.
-budget_check claude "$claude_bytes" 36500
-budget_check codex "$codex_bytes" 36500
-budget_check kimi "$kimi_bytes" 35500
-budget_check agy "$agy_bytes" 36500
-
-# ── 9. rendered titles ────────────────────────────────────
+# ── 8. rendered titles ────────────────────────────────────
 
 if ! grep -n "Codex Agent Operating Manual" "$ROOT/kits/codex-agent-kit/dist/AGENTS.md" >/dev/null 2>&1; then
   echo "codex adapter did not render Codex title" >&2
@@ -373,7 +369,7 @@ if ! grep -n "Claude Agent Operating Manual" "$ROOT/kits/claude-agent-kit/dist/C
   fail=1
 fi
 
-# ── 10. installer sanity ──────────────────────────────────
+# ── 9. installer sanity ──────────────────────────────────
 # The entry points only obtain and run slate-setup; the descriptor tells it
 # what to install. Both are rendered, so a missing or malformed one means the
 # render is stale.
@@ -405,7 +401,7 @@ if command -v pwsh >/dev/null 2>&1; then
   done
 fi
 
-# ── 11. palette documents ─────────────────────────────────
+# ── 10. palette documents ─────────────────────────────────
 # This repository's own palette and docs/ pass the palette lint. The check runs
 # when a palette binary is available (CI builds it first); otherwise it is
 # reported as skipped.

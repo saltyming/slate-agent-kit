@@ -1,1 +1,1 @@
-In Claude Code the means is `Bash` with `run_in_background: true`, which re-invokes the session when the command exits; run the `wait` line without `--timeout`. A backgrounded `Agent` or `Workflow` call notifies the same way.
+Use Bash run_in_background: true without --timeout. Completion notifies the session.
