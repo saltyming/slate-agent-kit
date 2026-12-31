@@ -213,6 +213,37 @@ pub fn restore(doc: &mut dyn ConfigDoc, record: &ConfigRecord) -> Result<Restore
     }
 }
 
+/// What a native setting should be after an install.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Desired {
+    /// The key holds this value.
+    Set(Json),
+    /// The key holds nothing the installer put there.
+    Unset,
+}
+
+/// Brings `path` to `desired`, undoing an earlier installer write when the value is now unset.
+///
+/// `prior` is the manifest record of an earlier edit of the same key. Returns
+/// the change made, if any, and whether an earlier edit was undone.
+pub fn apply_desired(
+    doc: &mut dyn ConfigDoc,
+    path: &[&str],
+    desired: &Desired,
+    prior: Option<&ConfigRecord>,
+) -> Result<(Option<Change>, Option<Restored>)> {
+    match desired {
+        Desired::Set(value) => Ok((set_value(doc, path, value.clone())?, None)),
+        Desired::Unset => match prior {
+            Some(rec) => {
+                let outcome = restore(doc, rec)?;
+                Ok((None, Some(outcome)))
+            }
+            None => Ok((None, None)),
+        },
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -343,36 +374,5 @@ mod tests {
         let rec = change.record(std::path::Path::new("s.json"));
         assert_eq!(restore(&mut doc, &rec).unwrap(), Restored::Removed);
         assert_eq!(doc.render("  "), "{\n  \"a\": 1\n}\n");
-    }
-}
-
-/// What a native setting should be after an install.
-#[derive(Debug, Clone, PartialEq)]
-pub enum Desired {
-    /// The key holds this value.
-    Set(Json),
-    /// The key holds nothing the installer put there.
-    Unset,
-}
-
-/// Brings `path` to `desired`, undoing an earlier installer write when the value is now unset.
-///
-/// `prior` is the manifest record of an earlier edit of the same key. Returns
-/// the change made, if any, and whether an earlier edit was undone.
-pub fn apply_desired(
-    doc: &mut dyn ConfigDoc,
-    path: &[&str],
-    desired: &Desired,
-    prior: Option<&ConfigRecord>,
-) -> Result<(Option<Change>, Option<Restored>)> {
-    match desired {
-        Desired::Set(value) => Ok((set_value(doc, path, value.clone())?, None)),
-        Desired::Unset => match prior {
-            Some(rec) => {
-                let outcome = restore(doc, rec)?;
-                Ok((None, Some(outcome)))
-            }
-            None => Ok((None, None)),
-        },
     }
 }
